@@ -32,6 +32,16 @@ def validate_budget_policy(policy: dict[str, Any]) -> None:
             raise PolicyError(f"budget.{key} must be false")
     if ai.get("paid_fallback") is not False:
         raise PolicyError("ai.paid_fallback must be false")
+    if ai.get("require_verified_free_access") is not True:
+        raise PolicyError("ai.require_verified_free_access must be true")
+    for key in ("max_calls_per_run", "max_retries"):
+        value = ai.get(key)
+        if type(value) is not int or value < 0:
+            raise PolicyError(f"ai.{key} must be a non-negative integer")
+    if ai["max_calls_per_run"] < 1:
+        raise PolicyError("ai.max_calls_per_run must be positive")
+    if ai["max_retries"] != 0:
+        raise PolicyError("ai.max_retries must be 0; provider retries are disabled")
     if ai.get("stop_when_quota_exhausted") is not True:
         raise PolicyError("ai.stop_when_quota_exhausted must be true")
     for key in (
