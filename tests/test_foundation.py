@@ -24,6 +24,35 @@ def test_free_only_budget_policy_is_valid() -> None:
     validate_budget_policy(load_json(ROOT / "policies" / "budget-policy.json"))
 
 
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_policy_loader_rejects_nonstandard_json_constants(tmp_path, constant) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text('{"value":' + constant + '}', encoding="utf-8")
+    with pytest.raises(PolicyError, match="not valid UTF-8 JSON"):
+        load_json(path)
+
+
+def test_policy_loader_rejects_malformed_json(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text("{broken", encoding="utf-8")
+    with pytest.raises(PolicyError, match="not valid UTF-8 JSON"):
+        load_json(path)
+
+
+def test_policy_loader_rejects_invalid_utf8(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_bytes(b"\\xff\\xfe")
+    with pytest.raises(PolicyError, match="not valid UTF-8 JSON"):
+        load_json(path)
+
+
+def test_policy_loader_requires_object_root(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(PolicyError, match="JSON object"):
+        load_json(path)
+
+
 def test_paid_fallback_is_rejected() -> None:
     policy = load_json(ROOT / "policies" / "budget-policy.json")
     policy["ai"]["paid_fallback"] = True
