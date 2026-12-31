@@ -20,14 +20,25 @@ specialist-agent dispatch.
    the exception message.
 6. A successful plan marks the task completed.
 
-## Recovery and safety boundaries
+## Explicit recovery
 
-- Execution is sequential in this first implementation; the existing parallel
-  DAG executor remains a separate primitive.
-- A failed task is not automatically retried. Handlers may have external side
-  effects, so callers must decide whether a retry is safe.
-- A process interruption can leave a task marked running. Automatic crash
-  recovery and exactly-once side-effect guarantees are not implemented.
+- Failed or interrupted (`running`) tasks can be resumed only when the caller
+  explicitly passes `resume=True`.
+- Resumption skips steps whose completion checkpoints were persisted and
+  validates that checkpoint IDs and dependencies match the stored plan.
+- A process can stop after a handler performs an external side effect but
+  before its completion checkpoint is saved. Therefore handlers must be
+  idempotent before callers choose to resume; exactly-once side effects are
+  not guaranteed.
+- Resumption is never automatic. The caller is responsible for deciding
+  whether repeating an uncertain in-flight step is safe.
+- The execution record counts attempts and clears the prior failure metadata
+  when a resumed run succeeds.
+
+## Other safety boundaries
+
+- Execution is sequential in this implementation; the existing parallel DAG
+  executor remains a separate primitive.
 - Step handlers must be trusted application code. Do not map untrusted task
   input directly to arbitrary imports, shell commands, or callables.
 - The orchestrator's optional inference entry point remains protected by the
@@ -36,6 +47,6 @@ specialist-agent dispatch.
 ## Planned extensions
 
 Autonomous intake, LLM-assisted planning, role dispatch, isolated execution
-sandboxes, parallel persisted execution, recovery, quality review, and
-approval-gated GitHub pull-request automation require separate implementation
-and tests.
+sandboxes, parallel persisted execution, multi-process coordination, quality
+review, and approval-gated GitHub pull-request automation require separate
+implementation and tests.
