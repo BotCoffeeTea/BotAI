@@ -9,7 +9,8 @@
     "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]+$"},
     "name": {"type": "string", "minLength": 1},
     "group": {"enum": ["executive", "research", "product", "infrastructure", "quality", "evolution"]},
-    "capabilities": {"type": "array", "items": {"type": "string"}, "minItems": 1},
-    "enabled": {"type": "boolean", "default": false}
+    "capabilities": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "enabled": {"type": "boolean", "default": false},
+    "responsibility": {"type": "string"}
   }
 }
