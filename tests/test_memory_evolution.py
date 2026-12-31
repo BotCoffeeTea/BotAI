@@ -1,5 +1,7 @@
 """Tests for persistent event memory and evolution evaluation."""
 
+import json
+
 import pytest
 
 from botai.evolution import Direction, EvolutionEvaluator, Metric
@@ -102,6 +104,6 @@ def test_memory_rejects_invalid_utf8(tmp_path) -> None:
 )
 def test_memory_rejects_invalid_record_fields(tmp_path, record) -> None:
     path = tmp_path / "events.jsonl"
-    path.write_text(__import__("json").dumps(record) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(record) + "\\n", encoding="utf-8")
     with pytest.raises(ValueError, match="line 1"):
         PersistentMemory(path).read_all()
