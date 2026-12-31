@@ -22,3 +22,10 @@ The 24 specialist agents are role definitions, not a promise of 24 concurrent mo
 - Phase 4: adversarial review, quality gates, and bounded repair.
 - Phase 5: controlled PR and release automation.
 - Phase 6: persistent memory and safe evolution.
+
+## Provider integration boundary
+
+`botai.provider` supplies a provider-neutral adapter protocol and a fail-closed
+free-quota guard. No live provider is configured or contacted. A concrete
+adapter must verify free access and remaining quota on every request and must
+not use paid fallback. See [Provider Adapter Contract](PROVIDER_ADAPTER.md).
