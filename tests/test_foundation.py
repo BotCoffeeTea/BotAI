@@ -31,6 +31,27 @@ def test_paid_fallback_is_rejected() -> None:
         validate_budget_policy(policy)
 
 
+def test_provider_retries_are_rejected() -> None:
+    policy = load_json(ROOT / "policies" / "budget-policy.json")
+    policy["ai"]["max_retries"] = 1
+    with pytest.raises(PolicyError, match="max_retries"):
+        validate_budget_policy(policy)
+
+
+def test_invalid_ai_call_budget_is_rejected() -> None:
+    policy = load_json(ROOT / "policies" / "budget-policy.json")
+    policy["ai"]["max_calls_per_run"] = True
+    with pytest.raises(PolicyError, match="max_calls_per_run"):
+        validate_budget_policy(policy)
+
+
+def test_unverified_free_access_policy_is_rejected() -> None:
+    policy = load_json(ROOT / "policies" / "budget-policy.json")
+    policy["ai"]["require_verified_free_access"] = False
+    with pytest.raises(PolicyError, match="require_verified_free_access"):
+        validate_budget_policy(policy)
+
+
 def test_billing_activation_is_rejected() -> None:
     policy = load_json(ROOT / "policies" / "budget-policy.json")
     policy["budget"]["allow_billing_activation"] = True
