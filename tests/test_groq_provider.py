@@ -214,3 +214,16 @@ def test_groq_adapter_validates_response_size_limit() -> None:
             lambda *_args, **_kwargs: FakeResponse(completion()),
             max_response_bytes=0,
         )
+
+@pytest.mark.parametrize("timeout", [0, float("nan"), float("inf"), float("-inf"), True])
+def test_groq_adapter_rejects_non_finite_or_non_positive_timeout(timeout) -> None:
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        make_adapter(
+            lambda *_args, **_kwargs: FakeResponse(completion()),
+            timeout_seconds=timeout,
+        )
+
+
+def test_groq_adapter_rejects_non_callable_opener() -> None:
+    with pytest.raises(ValueError, match="opener must be callable"):
+        make_adapter(None)

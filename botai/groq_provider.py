@@ -8,6 +8,7 @@ console; Groq's API does not expose a documented preflight free-plan check.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from threading import RLock
 from typing import Any
@@ -57,8 +58,10 @@ class GroqFreeAdapter:
             raise ValueError("max_response_bytes must be a positive integer")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
             raise ValueError("timeout_seconds must be a positive number")
-        if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be a positive number")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be a finite positive number")
+        if not callable(opener):
+            raise ValueError("opener must be callable")
 
         self._api_key = api_key
         self.model = model
