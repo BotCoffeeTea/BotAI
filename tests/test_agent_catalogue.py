@@ -1,6 +1,5 @@
 """Phase 2 agent catalogue and registry tests."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -27,20 +26,25 @@ def test_catalogue_selects_by_capability_when_disabled_roles_included() -> None:
 
 
 def test_catalogue_rejects_duplicate_ids(tmp_path: Path) -> None:
-    source = {"version": 1, "roles": [
-        {"id": "test-role", "name": "Test", "group": "quality", "capabilities": ["test"]},
-        {"id": "test-role", "name": "Duplicate", "group": "quality", "capabilities": ["test"]},
-    ]}
     path = tmp_path / "catalogue.json"
-    path.write_text(json.dumps(source), encoding="utf-8")
+    path.write_text(
+        '{"version":1,"roles":['
+        '{"id":"test-role","name":"Test","group":"quality","capabilities":["test"]},'
+        '{"id":"test-role","name":"Duplicate","group":"quality","capabilities":["test"]}'
+        ']}',
+        encoding="utf-8",
+    )
     with pytest.raises(ValueError, match="already registered"):
         AgentRegistry.from_file(path)
 
 
 def test_catalogue_rejects_unknown_fields(tmp_path: Path) -> None:
     path = tmp_path / "catalogue.json"
-    path.write_text(json.dumps({"version": 1, "roles": [
-        {"id": "test-role", "name": "Test", "group": "quality", "capabilities": ["test"], "unsafe": True}
-    ]}), encoding="utf-8")
+    path.write_text(
+        '{"version":1,"roles":['
+        '{"id":"test-role","name":"Test","group":"quality","capabilities":["test"],"unsafe":true}'
+        ']}',
+        encoding="utf-8",
+    )
     with pytest.raises(ValueError, match="unknown fields"):
         AgentRegistry.from_file(path)
