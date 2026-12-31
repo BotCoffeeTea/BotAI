@@ -15,7 +15,7 @@ def test_policy_rejects_non_object_sections(section, invalid_value) -> None:
     policy = load_json(ROOT / "policies" / "budget-policy.json")
     policy[section] = invalid_value
 
-    with pytest.raises(PolicyError, match=rf"policy\\.{section} must be an object"):
+    with pytest.raises(PolicyError, match=rf"policy\.{section} must be an object"):
         validate_budget_policy(policy)
 
 
