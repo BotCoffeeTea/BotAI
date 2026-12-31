@@ -1,0 +1,22 @@
+{
+  "system": {
+    "name": "BotAI",
+    "version": "3.0.0",
+    "description": "Autonomous Multi-Agent Development System"
+  },
+  "runtime": {
+    "mode": "full_autonomous",
+    "max_parallel_tasks": 4,
+    "default_branch": "Main"
+  },
+  "agents": {
+    "planned_roles": 24,
+    "load_definitions_in_phase": 2,
+    "execution_requires_verified_free_provider": true
+  },
+  "governance": {
+    "policy_directory": "policies",
+    "schemas_directory": "schemas",
+    "require_pull_request_for_default_branch": true
+  }
+}

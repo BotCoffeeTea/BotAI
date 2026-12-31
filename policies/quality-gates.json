@@ -1,0 +1,14 @@
+{
+  "required": [
+    "unit_tests",
+    "lint",
+    "json_schema_syntax",
+    "free_only_policy",
+    "permission_policy"
+  ],
+  "security": {
+    "unresolved_critical_allowed": 0,
+    "unresolved_high_allowed": 0
+  },
+  "release_requires_all_gates": true
+}

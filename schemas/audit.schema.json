@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botai.dev/schemas/audit.schema.json",
+  "title": "BotAI Audit Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event", "timestamp", "actor", "outcome"],
+  "properties": {
+    "event": {"type": "string"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "actor": {"type": "string"},
+    "outcome": {"enum": ["allowed", "denied", "success", "failure"]},
+    "details": {"type": "object"}
+  }
+}

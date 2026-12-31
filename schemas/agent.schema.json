@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botai.dev/schemas/agent.schema.json",
+  "title": "BotAI Agent Role",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "group", "capabilities"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]+$"},
+    "name": {"type": "string", "minLength": 1},
+    "group": {"enum": ["executive", "research", "product", "infrastructure", "quality", "evolution"]},
+    "capabilities": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "enabled": {"type": "boolean", "default": false}
+  }
+}

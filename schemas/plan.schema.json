@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botai.dev/schemas/plan.schema.json",
+  "title": "BotAI Execution Plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "steps"],
+  "properties": {
+    "task_id": {"type": "string"},
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description", "depends_on"],
+        "properties": {
+          "id": {"type": "string"},
+          "description": {"type": "string"},
+          "depends_on": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}
