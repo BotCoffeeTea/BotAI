@@ -80,6 +80,9 @@ def test_repair_loop_rejects_negative_attempt_limit() -> None:
 
 
 def test_zero_attempts_does_not_call_repair() -> None:
-    result = BoundedRepairLoop(0).run(lambda: False, lambda attempt: pytest.fail("unexpected repair"))
+    def unexpected_repair(attempt: int) -> bool:
+        pytest.fail("unexpected repair")
+
+    result = BoundedRepairLoop(0).run(lambda: False, unexpected_repair)
     assert result.stop_reason == "attempt_limit_reached"
     assert result.attempts == 0
