@@ -9,6 +9,10 @@ from pathlib import Path
 from typing import Any
 
 
+def _reject_nonstandard_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant: {value}")
+
+
 class StateStore:
     """Persist a JSON object and reject malformed state with clear errors."""
 
@@ -20,8 +24,8 @@ class StateStore:
             return {}
         try:
             with self.path.open(encoding="utf-8") as stream:
-                value = json.load(stream)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                value = json.load(stream, parse_constant=_reject_nonstandard_constant)
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
         if not isinstance(value, dict):
             raise ValueError("state file must contain a JSON object")
@@ -36,7 +40,14 @@ class StateStore:
         )
         try:
             with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                json.dump(state, stream, ensure_ascii=False, indent=2, sort_keys=True)
+                json.dump(
+                    state,
+                    stream,
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
                 stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
