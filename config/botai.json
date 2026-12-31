@@ -12,7 +12,9 @@
   "agents": {
     "planned_roles": 24,
     "load_definitions_in_phase": 2,
-    "execution_requires_verified_free_provider": true
+    "catalogue_path": "agents/catalogue.json",
+    "execution_requires_verified_free_provider": true,
+    "default_enabled": false
   },
   "governance": {
     "policy_directory": "policies",
