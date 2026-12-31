@@ -1,0 +1,156 @@
+"""Tests for the opt-in Groq adapter without network access."""
+
+import json
+from urllib.error import HTTPError
+
+import pytest
+
+from botai.groq_provider import GROQ_CHAT_COMPLETIONS_URL, GroqFreeAdapter
+from botai.provider import ProviderAccessError
+
+
+class FakeResponse:
+    def __init__(self, body: dict, headers: dict | None = None) -> None:
+        self._body = json.dumps(body).encode()
+        self.headers = headers or {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return None
+
+    def read(self) -> bytes:
+        return self._body
+
+
+def completion(text: str = "hello") -> dict:
+    return {"choices": [{"message": {"content": text}}]}
+
+
+def make_adapter(opener, **overrides) -> GroqFreeAdapter:
+    options = {
+        "api_key": "test-secret",
+        "model": "test-model",
+        "free_access_confirmed": True,
+        "max_requests": 2,
+        "max_output_tokens": 128,
+        "opener": opener,
+    }
+    options.update(overrides)
+    return GroqFreeAdapter(**options)
+
+
+def test_groq_adapter_sends_expected_request_and_parses_response() -> None:
+    captured = {}
+
+    def opener(request, *, timeout):
+        captured["url"] = request.full_url
+        captured["authorization"] = request.get_header("Authorization")
+        captured["payload"] = json.loads(request.data)
+        captured["timeout"] = timeout
+        return FakeResponse(completion("generated"), {"x-ratelimit-remaining-requests": "8"})
+
+    adapter = make_adapter(opener)
+    assert adapter.generate("write a test") == "generated"
+    assert captured["url"] == GROQ_CHAT_COMPLETIONS_URL
+    assert captured["authorization"] == "Bearer test-secret"
+    assert captured["payload"]["model"] == "test-model"
+    assert captured["payload"]["max_tokens"] == 128
+    assert captured["payload"]["messages"] == [
+        {"role": "user", "content": "write a test"}
+    ]
+    assert captured["timeout"] == 20.0
+    assert adapter.status().quota_remaining == 1
+
+
+def test_groq_adapter_requires_explicit_free_attestation() -> None:
+    called = False
+
+    def opener(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        return FakeResponse(completion())
+
+    adapter = make_adapter(opener, free_access_confirmed=False)
+    with pytest.raises(ProviderAccessError, match="not been explicitly confirmed"):
+        adapter.generate("hello")
+    assert called is False
+
+
+def test_groq_adapter_enforces_local_request_cap() -> None:
+    calls = 0
+
+    def opener(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+        return FakeResponse(completion())
+
+    adapter = make_adapter(opener, max_requests=1)
+    assert adapter.generate("first") == "hello"
+    with pytest.raises(ProviderAccessError, match="quota exhausted"):
+        adapter.generate("second")
+    assert calls == 1
+
+
+def test_groq_adapter_stops_after_http_429_without_retry() -> None:
+    calls = 0
+
+    def opener(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+        raise HTTPError(
+            GROQ_CHAT_COMPLETIONS_URL, 429, "rate limited", {}, None
+        )
+
+    adapter = make_adapter(opener)
+    with pytest.raises(ProviderAccessError, match="without retry"):
+        adapter.generate("hello")
+    with pytest.raises(ProviderAccessError, match="quota exhausted"):
+        adapter.generate("again")
+    assert calls == 1
+
+
+@pytest.mark.parametrize("code", [401, 403, 500])
+def test_groq_adapter_sanitizes_http_errors(code: int) -> None:
+    def opener(*_args, **_kwargs):
+        raise HTTPError(GROQ_CHAT_COMPLETIONS_URL, code, "private response", {}, None)
+
+    adapter = make_adapter(opener)
+    with pytest.raises(ProviderAccessError) as error:
+        adapter.generate("hello")
+    assert "private response" not in str(error.value)
+    assert "test-secret" not in str(error.value)
+
+
+def test_groq_adapter_rejects_invalid_and_empty_responses() -> None:
+    adapter = make_adapter(lambda *_args, **_kwargs: FakeResponse({"invalid": True}))
+    with pytest.raises(ProviderAccessError, match="invalid response"):
+        adapter.generate("hello")
+
+    empty = make_adapter(
+        lambda *_args, **_kwargs: FakeResponse(completion("  "))
+    )
+    with pytest.raises(ProviderAccessError, match="empty response"):
+        empty.generate("hello")
+
+
+def test_groq_adapter_validates_configuration() -> None:
+    with pytest.raises(ValueError, match="API key"):
+        make_adapter(lambda *_args, **_kwargs: FakeResponse(completion()), api_key="")
+    with pytest.raises(ValueError, match="positive integer"):
+        make_adapter(lambda *_args, **_kwargs: FakeResponse(completion()), max_requests=0)
+
+
+def test_groq_adapter_rejects_empty_prompt_without_dispatch() -> None:
+    called = False
+
+    def opener(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        return FakeResponse(completion())
+
+    adapter = make_adapter(opener)
+    with pytest.raises(ValueError, match="prompt"):
+        adapter.generate(" ")
+    assert called is False

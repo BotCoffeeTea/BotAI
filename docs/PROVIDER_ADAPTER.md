@@ -37,3 +37,12 @@ No live provider adapter is included. The repository currently contains only
 the interface, guard, and deterministic tests. Live inference remains disabled
 until a provider is separately evaluated and its free-access/quota reporting
 can be verified without billing activation.
+
+
+## Optional Groq adapter
+
+An opt-in, dependency-free Groq chat-completions adapter is available in
+`botai.groq_provider`. It is not enabled by default and is covered by mocked
+HTTP tests only. See [Groq Adapter](GROQ_ADAPTER.md) for the manual free-plan
+attestation, local request cap, rate-limit circuit breaker, credential handling,
+and activation requirements. No API key or live provider call is included.
