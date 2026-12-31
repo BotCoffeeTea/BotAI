@@ -1,0 +1,44 @@
+"""Structured, deterministic adversarial audit reports."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from botai.quality import Finding, QualityGate, QualityResult
+
+
+@dataclass(frozen=True, slots=True)
+class AuditReport:
+    subject: str
+    result: QualityResult
+
+    def __post_init__(self) -> None:
+        if not self.subject.strip():
+            raise ValueError("audit subject must be non-empty")
+
+    @property
+    def summary(self) -> str:
+        status = "PASS" if self.result.passed else "BLOCKED"
+        return f"{status}: {len(self.result.findings)} finding(s), {len(self.result.blocking)} blocker(s)"
+
+
+class AdversarialAuditor:
+    """Aggregate supplied review findings; does not claim to perform code scanning."""
+
+    def __init__(self, gate: QualityGate | None = None) -> None:
+        self.gate = gate or QualityGate()
+
+    def audit(
+        self,
+        subject: str,
+        findings: tuple[Finding, ...],
+        *,
+        tests_passed: bool,
+        security_scan_passed: bool,
+    ) -> AuditReport:
+        return AuditReport(
+            subject,
+            self.gate.evaluate(
+                findings, tests_passed=tests_passed, security_scan_passed=security_scan_passed
+            ),
+        )
