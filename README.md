@@ -1,28 +1,32 @@
 # BotAI — Autonomous Multi-Agent Development System
 
-**BotAI V3** is a staged, governance-first framework for autonomous software development using specialist agent roles and GitHub-native automation.
+**BotAI V3** is a governance-first framework for building an autonomous, GitHub-native multi-agent software development system.
 
-## Current status
+## Implementation status
 
-**Phase 0 — Foundation & Governance.** This phase establishes the Python package, configuration, JSON contracts, safety and budget policies, documentation, and CI quality gates. It does not yet run autonomous agents or call an AI model.
+**Foundation phases 0–6 are implemented and merged.** The repository currently provides deterministic orchestration primitives, task and agent-role models, bounded parallel execution, isolated local workspaces, candidate comparison, quality/release gates, local JSONL event memory, and evidence-based evolution recommendations.
+
+This is a framework foundation, not yet a complete autonomous AI runtime. It does not currently connect to an LLM provider, autonomously interpret arbitrary requests, dispatch 24 independent model agents, create GitHub branches or pull requests by itself, or deploy software. The 24 specialist roles are validated definitions and are disabled by default. External integrations and a separately verified free-provider adapter are still required.
 
 ## Design commitments
 
-- 24 specialist agent roles across six domains; role count does not imply 24 concurrent model processes.
-- Full-autonomous target with bounded execution; initial concurrency ceiling is four tasks.
-- Free-only operation: no paid service, billing activation, larger paid runner, or paid AI fallback.
-- Stop when a verified free provider quota is exhausted.
-- Feature branches and pull requests; no agent writes to the default branch.
+- 24 specialist role definitions across six domains; role count does not imply 24 concurrent model processes.
+- Bounded execution with an initial maximum of four parallel tasks.
+- Free-only operation: no paid services, billing activation, larger paid runners, or paid AI fallback.
+- Stop when verified free-provider quota is exhausted.
+- Feature branches and pull requests; no agent writes directly to the default branch.
 - Human approval for secret, billing, permission, and destructive production changes.
+- Evolution produces recommendations only; it does not modify production configuration or deploy.
 
 ## Repository layout
 
-- `botai/`: minimal Python package and policy enforcement.
+- `botai/`: orchestration, state, workspace, quality, release, memory, and evolution primitives.
+- `agents/`: specialist role catalogue.
 - `config/`: system configuration.
 - `policies/`: budget, permission, and quality-gate policies.
-- `schemas/`: JSON contracts for tasks, agents, plans, results, and audit events.
-- `docs/`: architecture, security, budget, operations, and execution design.
-- `.github/workflows/`: Phase 0 CI.
+- `schemas/`: JSON contracts.
+- `docs/`: architecture, security, operations, and phase documentation.
+- `.github/workflows/`: CI quality gates.
 
 ## Run checks
 

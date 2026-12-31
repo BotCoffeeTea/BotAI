@@ -1,3 +1,3 @@
-"""BotAI core package."""
+"""BotAI V3 core package."""
 
-__version__ = "0.1.0"
+__version__ = "3.0.0"

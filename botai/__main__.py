@@ -1,4 +1,4 @@
-"""Minimal command-line entry point for the foundation phase."""
+"""Command-line checks for the BotAI V3 framework."""
 
 from __future__ import annotations
 
