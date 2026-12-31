@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "botai"
-version = "0.1.0"
-description = "BotAI Autonomous Multi-Agent Development System"
+version = "3.0.0"
+description = "BotAI V3 governance-first multi-agent development framework"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
