@@ -6,6 +6,7 @@ import pytest
 
 from botai.models import ExecutionPlan, PlanStep, Task
 from botai.orchestrator import Orchestrator
+from botai.provider import GuardedProvider, ProviderAccessError, ProviderStatus
 from botai.registry import AgentRegistry, AgentRole
 from botai.scheduler import Scheduler
 from botai.state import StateStore
@@ -73,3 +74,26 @@ def test_scheduler_maps_with_configured_worker_limit() -> None:
 def test_scheduler_rejects_zero_workers() -> None:
     with pytest.raises(ValueError, match="at least one"):
         Scheduler(0)
+
+
+def test_orchestrator_blocks_inference_without_provider(tmp_path: Path) -> None:
+    orchestrator = Orchestrator(AgentRegistry(), StateStore(tmp_path / "state.json"))
+    with pytest.raises(ProviderAccessError, match="no verified free provider"):
+        orchestrator.run_inference("hello")
+
+
+def test_orchestrator_routes_inference_through_guard(tmp_path: Path) -> None:
+    class FakeProvider:
+        def status(self) -> ProviderStatus:
+            return ProviderStatus("mock", True, 1)
+
+        def generate(self, prompt: str) -> str:
+            return f"generated: {prompt}"
+
+    guarded = GuardedProvider(FakeProvider(), max_calls_per_run=1)
+    orchestrator = Orchestrator(
+        AgentRegistry(), StateStore(tmp_path / "state.json"), provider=guarded
+    )
+    assert orchestrator.run_inference("hello") == "generated: hello"
+    with pytest.raises(ProviderAccessError, match="per-run"):
+        orchestrator.run_inference("again")
