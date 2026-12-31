@@ -1,0 +1,20 @@
+{
+  "default_token_permissions": {
+    "contents": "read",
+    "pull-requests": "read"
+  },
+  "agent_permissions": {
+    "may_create_feature_branches": true,
+    "may_write_feature_branches": true,
+    "may_open_pull_requests": true,
+    "may_write_default_branch": false,
+    "may_modify_secrets": false,
+    "may_change_repository_permissions": false
+  },
+  "human_approval_required_for": [
+    "secret_changes",
+    "billing_changes",
+    "permission_escalation",
+    "destructive_production_actions"
+  ]
+}
