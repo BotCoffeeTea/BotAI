@@ -78,3 +78,31 @@ def test_guarded_provider_rejects_empty_prompt_and_response() -> None:
         provider.generate(" ")
     with pytest.raises(ProviderAccessError, match="empty"):
         provider.generate("valid")
+
+
+def test_provider_status_rejects_invalid_types() -> None:
+    with pytest.raises(ValueError, match="boolean"):
+        ProviderStatus("mock", "yes", 1)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="integer"):
+        ProviderStatus("mock", True, True)  # type: ignore[arg-type]
+
+
+def test_guarded_provider_serializes_concurrent_budget_checks() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    adapter = FakeProvider(ProviderStatus("mock", True, 20))
+    provider = GuardedProvider(adapter, max_calls_per_run=3)
+
+    def call(index: int) -> str:
+        try:
+            return provider.generate(f"prompt-{index}")
+        except ProviderAccessError:
+            return "blocked"
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(executor.map(call, range(8)))
+
+    assert results.count("ok") == 3
+    assert results.count("blocked") == 5
+    assert provider.calls_used == 3
+    assert len(adapter.prompts) == 3
