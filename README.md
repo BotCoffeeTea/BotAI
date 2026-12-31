@@ -39,4 +39,4 @@ python -m botai --check-policy
 pytest
 ```
 
-See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY_MODEL.md), and [Operations](docs/OPERATIONS.md).
+See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY_MODEL.md), [Operations](docs/OPERATIONS.md), and the [Free Provider Evaluation](docs/FREE_PROVIDER_EVALUATION.md).
