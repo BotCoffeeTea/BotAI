@@ -61,3 +61,47 @@ def test_evolution_rejects_incomparable_metrics() -> None:
             Metric("latency", 2),
             checks_passed=True,
         )
+
+@pytest.mark.parametrize("event_type", [None, 1, "", "   "])
+def test_memory_rejects_invalid_event_type_on_append(tmp_path, event_type) -> None:
+    memory = PersistentMemory(tmp_path / "events.jsonl")
+    with pytest.raises(ValueError, match="event_type"):
+        memory.append(event_type, {})
+
+
+@pytest.mark.parametrize("payload", [None, [], "text", 1])
+def test_memory_rejects_non_object_payload_on_append(tmp_path, payload) -> None:
+    memory = PersistentMemory(tmp_path / "events.jsonl")
+    with pytest.raises(ValueError, match="payload"):
+        memory.append("task.completed", payload)
+
+
+def test_memory_rejects_non_json_payload_without_writing(tmp_path) -> None:
+    path = tmp_path / "events.jsonl"
+    memory = PersistentMemory(path)
+    with pytest.raises(ValueError, match="valid JSON"):
+        memory.append("task.completed", {"invalid": object()})
+    assert not path.exists()
+
+
+def test_memory_rejects_invalid_utf8(tmp_path) -> None:
+    path = tmp_path / "events.jsonl"
+    path.write_bytes(b"\\xff\\xfe\\n")
+    with pytest.raises(ValueError, match="UTF-8"):
+        PersistentMemory(path).read_all()
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"timestamp": "not-a-date", "event_type": "task.done", "payload": {}},
+        {"timestamp": 123, "event_type": "task.done", "payload": {}},
+        {"timestamp": "2027-01-01T00:00:00+00:00", "event_type": " ", "payload": {}},
+        {"timestamp": "2027-01-01T00:00:00+00:00", "event_type": "task.done", "payload": []},
+    ],
+)
+def test_memory_rejects_invalid_record_fields(tmp_path, record) -> None:
+    path = tmp_path / "events.jsonl"
+    path.write_text(__import__("json").dumps(record) + "\\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="line 1"):
+        PersistentMemory(path).read_all()
