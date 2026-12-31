@@ -1,4 +1,4 @@
-"""Phase 1 orchestration facade."""
+"""Orchestration facade for validated plans, state, and guarded inference."""
 
 from __future__ import annotations
 
@@ -6,16 +6,23 @@ from dataclasses import asdict
 from typing import Any
 
 from botai.models import ExecutionPlan, Task
+from botai.provider import GuardedProvider, ProviderAccessError
 from botai.registry import AgentRegistry
 from botai.state import StateStore
 
 
 class Orchestrator:
-    """Coordinates validated plans and durable task state; no model calls yet."""
+    """Coordinates plans and state; inference is optional and fail-closed."""
 
-    def __init__(self, registry: AgentRegistry, state: StateStore) -> None:
+    def __init__(
+        self,
+        registry: AgentRegistry,
+        state: StateStore,
+        provider: GuardedProvider | None = None,
+    ) -> None:
         self.registry = registry
         self.state = state
+        self.provider = provider
 
     def enqueue(self, task: Task, plan: ExecutionPlan) -> None:
         if task.id != plan.task_id:
@@ -34,6 +41,12 @@ class Orchestrator:
             },
         }
         self.state.save(data)
+
+    def run_inference(self, prompt: str) -> str:
+        """Dispatch one model request only through the free-only provider guard."""
+        if self.provider is None:
+            raise ProviderAccessError("no verified free provider is configured")
+        return self.provider.generate(prompt)
 
     def get_task_record(self, task_id: str) -> dict[str, Any]:
         record = self.state.load().get("tasks", {}).get(task_id)
