@@ -24,6 +24,21 @@ python -m botai --task-id TASK_ID --state-file .botai/state.json
 The default state path is `.botai/state.json`. Inspection is read-only; the CLI
 does not execute, resume, retry, or mutate tasks.
 
+## Policy-bound provider construction
+
+Applications that explicitly enable Groq can use
+`botai.provider_factory.build_groq_provider`. The factory validates the full
+free-only policy and applies `ai.max_calls_per_run` to both the Groq adapter
+and the outer per-run guard. It does not read environment variables, retrieve
+secrets, or make a network call during construction.
+
+The caller must supply the API key, model ID, and an explicit
+`free_access_confirmed=True` attestation after checking the provider account's
+current plan. This is an operator assertion, not an automatic provider-side
+verification. Do not place API keys in source code, task state, or logs. The
+request cap is per adapter instance and process; it is not a durable daily or
+cross-run quota ledger.
+
 ## CI
 
 The repository workflow runs on pushes to `Main` and `foundation/**`, pull
