@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from threading import RLock
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -35,6 +36,7 @@ class GroqFreeAdapter:
         free_access_confirmed: bool,
         max_requests: int = 10,
         max_output_tokens: int = 512,
+        max_prompt_chars: int = 12_000,
         timeout_seconds: float = 20.0,
         opener: Callable[..., Any] = urlopen,
     ) -> None:
@@ -48,6 +50,8 @@ class GroqFreeAdapter:
             raise ValueError("max_requests must be a positive integer")
         if type(max_output_tokens) is not int or max_output_tokens < 1:
             raise ValueError("max_output_tokens must be a positive integer")
+        if type(max_prompt_chars) is not int or max_prompt_chars < 1:
+            raise ValueError("max_prompt_chars must be a positive integer")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
             raise ValueError("timeout_seconds must be a positive number")
         if timeout_seconds <= 0:
@@ -58,29 +62,40 @@ class GroqFreeAdapter:
         self._free_access_confirmed = free_access_confirmed
         self.max_requests = max_requests
         self.max_output_tokens = max_output_tokens
+        self.max_prompt_chars = max_prompt_chars
         self.timeout_seconds = float(timeout_seconds)
         self._opener = opener
         self._requests_used = 0
         self._remote_remaining_requests: int | None = None
         self._rate_limited = False
+        self._lock = RLock()
 
     def status(self) -> ProviderStatus:
-        local_remaining = max(0, self.max_requests - self._requests_used)
-        remaining = local_remaining
-        if self._remote_remaining_requests is not None:
-            remaining = min(remaining, self._remote_remaining_requests)
-        if self._rate_limited:
-            remaining = 0
-        return ProviderStatus(
-            provider_id="groq",
-            free_access_verified=self._free_access_confirmed,
-            quota_remaining=remaining,
-            paid_fallback_enabled=False,
-        )
+        with self._lock:
+            local_remaining = max(0, self.max_requests - self._requests_used)
+            remaining = local_remaining
+            if self._remote_remaining_requests is not None:
+                remaining = min(remaining, self._remote_remaining_requests)
+            if self._rate_limited:
+                remaining = 0
+            return ProviderStatus(
+                provider_id="groq",
+                free_access_verified=self._free_access_confirmed,
+                quota_remaining=remaining,
+                paid_fallback_enabled=False,
+            )
 
     def generate(self, prompt: str) -> str:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("prompt must be a non-empty string")
+        if len(prompt) > self.max_prompt_chars:
+            raise ValueError(
+                f"prompt exceeds local limit of {self.max_prompt_chars} characters"
+            )
+        with self._lock:
+            return self._generate_locked(prompt)
+
+    def _generate_locked(self, prompt: str) -> str:
         current = self.status()
         if not current.free_access_verified:
             raise ProviderAccessError(
