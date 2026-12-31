@@ -66,11 +66,18 @@ class PersistentMemory:
                             f"invalid memory timestamp at line {line_number}"
                         )
                     try:
-                        datetime.fromisoformat(timestamp)
+                        parsed_timestamp = datetime.fromisoformat(timestamp)
                     except ValueError as exc:
                         raise ValueError(
                             f"invalid memory timestamp at line {line_number}"
                         ) from exc
+                    if (
+                        parsed_timestamp.tzinfo is None
+                        or parsed_timestamp.utcoffset() is None
+                    ):
+                        raise ValueError(
+                            f"invalid memory timestamp at line {line_number}: timezone required"
+                        )
                     if not isinstance(event_type, str) or not event_type.strip():
                         raise ValueError(
                             f"invalid memory event_type at line {line_number}"
