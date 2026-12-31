@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "roles": [
+    {
+      "id": "chief-orchestrator",
+      "name": "Chief Orchestrator",
+      "group": "executive",
+      "capabilities": [
+        "orchestration",
+        "coordination",
+        "delegation"
+      ],
+      "enabled": false,
+      "responsibility": "Coordinates task lifecycle and delegates bounded work across specialist roles."
+    },
+    {
+      "id": "chief-architect",
+      "name": "Chief Architect",
+      "group": "executive",
+      "capabilities": [
+        "architecture",
+        "system-design",
+        "technical-governance"
+      ],
+      "enabled": false,
+      "responsibility": "Defines system boundaries, interfaces, and architectural decisions."
+    },
+    {
+      "id": "technical-strategist",
+      "name": "Technical Strategist",
+      "group": "executive",
+      "capabilities": [
+        "roadmapping",
+        "tradeoff-analysis",
+        "prioritization"
+      ],
+      "enabled": false,
+      "responsibility": "Evaluates technical options and maintains implementation direction."
+    },
+    {
+      "id": "system-analyst",
+      "name": "System Analyst",
+      "group": "executive",
+      "capabilities": [
+        "requirements",
+        "analysis",
+        "acceptance-criteria"
+      ],
+      "enabled": false,
+      "responsibility": "Turns user goals into traceable requirements and acceptance criteria."
+    },
+    {
+      "id": "research-scientist",
+      "name": "Research Scientist",
+      "group": "research",
+      "capabilities": [
+        "research",
+        "evidence-review",
+        "experimentation"
+      ],
+      "enabled": false,
+      "responsibility": "Investigates methods and evaluates evidence for proposed solutions."
+    },
+    {
+      "id": "principal-engineer",
+      "name": "Principal Engineer",
+      "group": "research",
+      "capabilities": [
+        "implementation",
+        "code-review",
+        "engineering"
+      ],
+      "enabled": false,
+      "responsibility": "Leads implementation quality and resolves complex engineering problems."
+    },
+    {
+      "id": "algorithm-specialist",
+      "name": "Algorithm Specialist",
+      "group": "research",
+      "capabilities": [
+        "algorithms",
+        "optimization",
+        "complexity-analysis"
+      ],
+      "enabled": false,
+      "responsibility": "Designs and evaluates algorithms and computational trade-offs."
+    },
+    {
+      "id": "data-engineer",
+      "name": "Data Engineer",
+      "group": "research",
+      "capabilities": [
+        "data-modeling",
+        "pipelines",
+        "data-validation"
+      ],
+      "enabled": false,
+      "responsibility": "Designs reliable data structures, ingestion, and validation flows."
+    },
+    {
+      "id": "integration-engineer",
+      "name": "Integration Engineer",
+      "group": "research",
+      "capabilities": [
+        "integration",
+        "api-contracts",
+        "compatibility"
+      ],
+      "enabled": false,
+      "responsibility": "Defines and verifies boundaries between modules and external services."
+    },
+    {
+      "id": "product-strategist",
+      "name": "Product Strategist",
+      "group": "product",
+      "capabilities": [
+        "product-planning",
+        "user-value",
+        "scope"
+      ],
+      "enabled": false,
+      "responsibility": "Connects product goals, user value, and feasible delivery scope."
+    },
+    {
+      "id": "ui-ux-designer",
+      "name": "UI/UX Designer",
+      "group": "product",
+      "capabilities": [
+        "interaction-design",
+        "visual-design",
+        "usability"
+      ],
+      "enabled": false,
+      "responsibility": "Defines usable interaction patterns and interface specifications."
+    },
+    {
+      "id": "accessibility-specialist",
+      "name": "Accessibility Specialist",
+      "group": "product",
+      "capabilities": [
+        "accessibility",
+        "inclusive-design",
+        "usability-audit"
+      ],
+      "enabled": false,
+      "responsibility": "Reviews interfaces and workflows for accessibility barriers."
+    },
+    {
+      "id": "platform-specialist",
+      "name": "Platform Specialist",
+      "group": "product",
+      "capabilities": [
+        "platform-compatibility",
+        "mobile",
+        "cross-platform"
+      ],
+      "enabled": false,
+      "responsibility": "Handles platform-specific constraints and cross-platform behavior."
+    },
+    {
+      "id": "performance-engineer",
+      "name": "Performance Engineer",
+      "group": "infrastructure",
+      "capabilities": [
+        "performance",
+        "profiling",
+        "load-analysis"
+      ],
+      "enabled": false,
+      "responsibility": "Measures bottlenecks and validates performance improvements."
+    },
+    {
+      "id": "database-engineer",
+      "name": "Database Engineer",
+      "group": "infrastructure",
+      "capabilities": [
+        "database-design",
+        "query-optimization",
+        "migrations"
+      ],
+      "enabled": false,
+      "responsibility": "Designs persistence, data access, and safe schema evolution."
+    },
+    {
+      "id": "devops-engineer",
+      "name": "DevOps Engineer",
+      "group": "infrastructure",
+      "capabilities": [
+        "ci-cd",
+        "automation",
+        "build-systems"
+      ],
+      "enabled": false,
+      "responsibility": "Maintains reproducible builds and controlled automation pipelines."
+    },
+    {
+      "id": "reliability-engineer",
+      "name": "Reliability Engineer",
+      "group": "infrastructure",
+      "capabilities": [
+        "reliability",
+        "observability",
+        "recovery"
+      ],
+      "enabled": false,
+      "responsibility": "Improves fault tolerance, diagnostics, and recovery procedures."
+    },
+    {
+      "id": "red-team",
+      "name": "Red Team",
+      "group": "quality",
+      "capabilities": [
+        "adversarial-testing",
+        "threat-modeling",
+        "abuse-cases"
+      ],
+      "enabled": false,
+      "responsibility": "Challenges assumptions and probes systems for exploitable weaknesses."
+    },
+    {
+      "id": "security-engineer",
+      "name": "Security Engineer",
+      "group": "quality",
+      "capabilities": [
+        "security-review",
+        "secure-design",
+        "dependency-risk"
+      ],
+      "enabled": false,
+      "responsibility": "Reviews code and architecture against security requirements."
+    },
+    {
+      "id": "qa-engineer",
+      "name": "QA Engineer",
+      "group": "quality",
+      "capabilities": [
+        "testing",
+        "test-design",
+        "regression"
+      ],
+      "enabled": false,
+      "responsibility": "Designs and executes functional, integration, and regression tests."
+    },
+    {
+      "id": "independent-auditor",
+      "name": "Independent Auditor",
+      "group": "quality",
+      "capabilities": [
+        "independent-audit",
+        "compliance",
+        "quality-gates"
+      ],
+      "enabled": false,
+      "responsibility": "Independently assesses evidence, policy compliance, and release readiness."
+    },
+    {
+      "id": "technical-debt-specialist",
+      "name": "Technical Debt Specialist",
+      "group": "evolution",
+      "capabilities": [
+        "technical-debt",
+        "refactoring",
+        "maintainability"
+      ],
+      "enabled": false,
+      "responsibility": "Identifies and prioritizes maintainability and technical-debt work."
+    },
+    {
+      "id": "evolution-researcher",
+      "name": "Evolution Researcher",
+      "group": "evolution",
+      "capabilities": [
+        "continuous-improvement",
+        "experimentation",
+        "metrics"
+      ],
+      "enabled": false,
+      "responsibility": "Evaluates bounded improvements against measured baselines."
+    },
+    {
+      "id": "release-manager",
+      "name": "Release Manager",
+      "group": "evolution",
+      "capabilities": [
+        "release-management",
+        "versioning",
+        "change-control"
+      ],
+      "enabled": false,
+      "responsibility": "Coordinates release readiness, versioning, and change records."
+    }
+  ]
+}
