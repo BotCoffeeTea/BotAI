@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from botai.models import ExecutionPlan, PlanStep, Task
+from botai.models import ExecutionPlan, PlanStep, Task, TaskStatus
 from botai.orchestrator import Orchestrator
 from botai.provider import GuardedProvider, ProviderAccessError, ProviderStatus
 from botai.registry import AgentRegistry, AgentRole
@@ -97,3 +97,52 @@ def test_orchestrator_routes_inference_through_guard(tmp_path: Path) -> None:
     assert orchestrator.run_inference("hello") == "generated: hello"
     with pytest.raises(ProviderAccessError, match="per-run"):
         orchestrator.run_inference("again")
+
+
+
+def test_orchestrator_executes_steps_in_dependency_order_and_persists(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    orchestrator = Orchestrator(AgentRegistry(), store)
+    task = Task("run-1", "Execute plan")
+    plan = ExecutionPlan(
+        "run-1",
+        (
+            PlanStep("final", "Final step", ("first",)),
+            PlanStep("first", "First step"),
+            PlanStep("independent", "Independent step"),
+        ),
+    )
+    orchestrator.enqueue(task, plan)
+    executed: list[str] = []
+
+    orchestrator.execute_task("run-1", lambda step: executed.append(step.id))
+
+    record = orchestrator.get_task_record("run-1")
+    assert executed.index("first") < executed.index("final")
+    assert record["task"]["status"] == TaskStatus.COMPLETED.value
+    assert set(record["execution"]["completed_steps"]) == {"first", "final", "independent"}
+
+
+def test_orchestrator_stops_and_persists_failed_step(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    orchestrator = Orchestrator(AgentRegistry(), store)
+    task = Task("run-2", "Fail plan")
+    plan = ExecutionPlan(
+        "run-2",
+        (PlanStep("first", "First step"), PlanStep("second", "Second step", ("first",))),
+    )
+    orchestrator.enqueue(task, plan)
+
+    def fail(step: PlanStep) -> None:
+        if step.id == "second":
+            raise RuntimeError("sensitive details must not be persisted")
+
+    with pytest.raises(RuntimeError):
+        orchestrator.execute_task("run-2", fail)
+
+    record = orchestrator.get_task_record("run-2")
+    assert record["task"]["status"] == TaskStatus.FAILED.value
+    assert record["execution"]["completed_steps"] == ["first"]
+    assert record["execution"]["failed_step"] == "second"
+    assert record["execution"]["error_type"] == "RuntimeError"
+    assert "sensitive details" not in str(record)
