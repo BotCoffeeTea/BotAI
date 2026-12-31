@@ -88,7 +88,7 @@ def test_memory_rejects_non_json_payload_without_writing(tmp_path) -> None:
 
 def test_memory_rejects_invalid_utf8(tmp_path) -> None:
     path = tmp_path / "events.jsonl"
-    path.write_bytes(b"\\xff\\xfe\\n")
+    path.write_bytes(b"\xff\xfe\n")
     with pytest.raises(ValueError, match="UTF-8"):
         PersistentMemory(path).read_all()
 
@@ -104,6 +104,6 @@ def test_memory_rejects_invalid_utf8(tmp_path) -> None:
 )
 def test_memory_rejects_invalid_record_fields(tmp_path, record) -> None:
     path = tmp_path / "events.jsonl"
-    path.write_text(json.dumps(record) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="line 1"):
         PersistentMemory(path).read_all()
