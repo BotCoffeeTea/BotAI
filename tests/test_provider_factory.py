@@ -79,5 +79,5 @@ def test_factory_requires_explicit_free_access_attestation() -> None:
         opener=lambda *_args, **_kwargs: FakeResponse(),
     )
 
-    with pytest.raises(ProviderAccessError, match="not been explicitly confirmed"):
+    with pytest.raises(ProviderAccessError, match="free access is not verified"):
         provider.generate("hello")
