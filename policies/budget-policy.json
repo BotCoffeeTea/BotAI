@@ -14,7 +14,7 @@
   "ai": {
     "require_verified_free_access": true,
     "max_calls_per_run": 20,
-    "max_retries": 2,
+    "max_retries": 0,
     "paid_fallback": false,
     "stop_when_quota_exhausted": true
   },
