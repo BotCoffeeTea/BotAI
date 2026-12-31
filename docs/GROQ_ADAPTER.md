@@ -18,7 +18,8 @@ confirm the account has not been upgraded to Developer or another paid tier.
 The adapter applies a local per-instance request cap, serializes concurrent
 calls against that cap, rejects prompts above a configurable character limit
 (default 12,000), and observes the `x-ratelimit-remaining-requests` response
-header when present. This is a
+header when present. Response bodies are read with a strict byte ceiling
+(default 1,000,000 bytes) to avoid unbounded response buffering. This is a
 conservative guard, not a durable cross-process or daily quota ledger and not a guarantee of
 provider-side free quota. A 429 response opens a circuit for that adapter
 instance. No retries, model changes, account changes, or paid fallback occur.
@@ -51,6 +52,7 @@ adapter = GroqFreeAdapter(
     max_requests=5,
     max_output_tokens=512,
     max_prompt_chars=12_000,
+    max_response_bytes=1_000_000,
 )
 provider = GuardedProvider(adapter, max_calls_per_run=5)
 ```
