@@ -114,7 +114,7 @@ def test_memory_rejects_nonstandard_json_constants(tmp_path, constant) -> None:
     path = tmp_path / "events.jsonl"
     path.write_text(
         '{"timestamp":"2027-01-01T00:00:00+00:00",'
-        '"event_type":"task.done","payload":{"value":' + constant + '}}\\n',
+        '"event_type":"task.done","payload":{"value":' + constant + '}}\n',
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="line 1"):
