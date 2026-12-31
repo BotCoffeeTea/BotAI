@@ -8,6 +8,7 @@ console; Groq's API does not expose a documented preflight free-plan check.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable
 from threading import RLock
 from typing import Any
