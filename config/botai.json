@@ -2,16 +2,15 @@
   "system": {
     "name": "BotAI",
     "version": "3.0.0",
-    "description": "Autonomous Multi-Agent Development System"
+    "description": "Governance-first multi-agent development framework"
   },
   "runtime": {
-    "mode": "full_autonomous",
+    "mode": "framework_primitives",
     "max_parallel_tasks": 4,
     "default_branch": "Main"
   },
   "agents": {
     "planned_roles": 24,
-    "load_definitions_in_phase": 2,
     "catalogue_path": "agents/catalogue.json",
     "execution_requires_verified_free_provider": true,
     "default_enabled": false
