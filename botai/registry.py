@@ -67,11 +67,15 @@ class AgentRegistry:
             if not required.issubset(item) or set(item) - allowed:
                 raise ValueError("catalogue role has missing or unknown fields")
             capabilities = item["capabilities"]
-            if not isinstance(capabilities, list) or not all(isinstance(value, str) for value in capabilities):
+            if not isinstance(capabilities, list) or not all(
+                isinstance(value, str) for value in capabilities
+            ):
                 raise ValueError("role capabilities must be a list of strings")
             if not isinstance(item["id"], str) or not isinstance(item["name"], str):
                 raise ValueError("role id and name must be strings")
-            if not isinstance(item["group"], str) or not isinstance(item.get("enabled", False), bool):
+            if not isinstance(item["group"], str) or not isinstance(
+                item.get("enabled", False), bool
+            ):
                 raise ValueError("role group must be a string and enabled must be a boolean")
             registry.register(
                 AgentRole(
