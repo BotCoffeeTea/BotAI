@@ -10,19 +10,26 @@ from typing import Any
 
 
 class StateStore:
+    """Persist a JSON object and reject malformed state with clear errors."""
+
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
 
     def load(self) -> dict[str, Any]:
         if not self.path.exists():
             return {}
-        with self.path.open(encoding="utf-8") as stream:
-            value = json.load(stream)
+        try:
+            with self.path.open(encoding="utf-8") as stream:
+                value = json.load(stream)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
         if not isinstance(value, dict):
             raise ValueError("state file must contain a JSON object")
         return value
 
     def save(self, state: dict[str, Any]) -> None:
+        if not isinstance(state, dict):
+            raise ValueError("state must be a JSON object")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
