@@ -208,3 +208,58 @@ def test_orchestrator_rejects_invalid_resume_checkpoint(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="invalid completed step IDs"):
         orchestrator.execute_task("resume-3", lambda step: None, resume=True)
+
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        (None, "task record must be an object"),
+        ({}, "task record task must be an object"),
+        ({"task": {}, "plan": [], "execution": {}}, "task record plan must be an object"),
+        ({"task": {}, "plan": {}, "execution": []}, "task record execution must be an object"),
+    ],
+)
+def test_orchestrator_rejects_malformed_persisted_records(
+    tmp_path: Path, record: object, message: str
+) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.save({"tasks": {"broken": record}})
+    orchestrator = Orchestrator(AgentRegistry(), store)
+
+    with pytest.raises(ValueError, match=message):
+        orchestrator.execute_task("broken", lambda step: None, resume=True)
+
+
+def test_orchestrator_rejects_non_object_task_collection(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.save({"tasks": []})
+    orchestrator = Orchestrator(AgentRegistry(), store)
+
+    with pytest.raises(ValueError, match="state tasks must be an object"):
+        orchestrator.execute_task("missing", lambda step: None)
+
+
+def test_orchestrator_rejects_malformed_step_and_attempt_count(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    orchestrator = Orchestrator(AgentRegistry(), store)
+    orchestrator.enqueue(
+        Task("malformed-step", "Malformed step"),
+        ExecutionPlan("malformed-step", (PlanStep("s1", "Step"),)),
+    )
+    data = store.load()
+    data["tasks"]["malformed-step"]["plan"]["steps"][0] = "not-an-object"
+    store.save(data)
+
+    with pytest.raises(ValueError, match="plan step must be an object"):
+        orchestrator.execute_task("malformed-step", lambda step: None)
+
+    data = store.load()
+    data["tasks"]["malformed-step"]["plan"]["steps"] = [
+        {"id": "s1", "description": "Step", "depends_on": []}
+    ]
+    data["tasks"]["malformed-step"]["execution"]["attempts"] = True
+    store.save(data)
+
+    with pytest.raises(ValueError, match="attempts must be a non-negative integer"):
+        orchestrator.execute_task("malformed-step", lambda step: None)

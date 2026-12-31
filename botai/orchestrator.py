@@ -25,13 +25,64 @@ class Orchestrator:
         self.state = state
         self.provider = provider
 
+    @staticmethod
+    def _task_records(data: dict[str, Any]) -> dict[str, Any]:
+        records = data.get("tasks", {})
+        if not isinstance(records, dict):
+            raise ValueError("state tasks must be an object")
+        return records
+
+    @staticmethod
+    def _validate_record(task_id: str, record: Any) -> dict[str, Any]:
+        if not isinstance(record, dict):
+            raise ValueError("task record must be an object")
+        task = record.get("task")
+        plan = record.get("plan")
+        execution = record.get("execution")
+        if not isinstance(task, dict):
+            raise ValueError("task record task must be an object")
+        if not isinstance(plan, dict):
+            raise ValueError("task record plan must be an object")
+        if not isinstance(execution, dict):
+            raise ValueError("task record execution must be an object")
+        if task.get("id") != task_id or plan.get("task_id") != task_id:
+            raise ValueError("task record IDs do not match")
+        if not isinstance(task.get("status"), str):
+            raise ValueError("task status must be a string")
+        raw_steps = plan.get("steps")
+        if not isinstance(raw_steps, list):
+            raise ValueError("plan steps must be a list")
+        for item in raw_steps:
+            if not isinstance(item, dict):
+                raise ValueError("plan step must be an object")
+            if not isinstance(item.get("id"), str) or not isinstance(item.get("description"), str):
+                raise ValueError("plan step id and description must be strings")
+            dependencies = item.get("depends_on")
+            if not isinstance(dependencies, list) or not all(
+                isinstance(value, str) for value in dependencies
+            ):
+                raise ValueError("plan step dependencies must be a list of strings")
+        completed = execution.get("completed_steps")
+        if not isinstance(completed, list) or not all(
+            isinstance(value, str) for value in completed
+        ):
+            raise ValueError("execution completed_steps must be a list of strings")
+        attempts = execution.get("attempts")
+        if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
+            raise ValueError("execution attempts must be a non-negative integer")
+        failed_step = execution.get("failed_step")
+        if failed_step is not None and not isinstance(failed_step, str):
+            raise ValueError("execution failed_step must be a string or null")
+        return record
+
     def enqueue(self, task: Task, plan: ExecutionPlan) -> None:
         if task.id != plan.task_id:
             raise ValueError("task and plan IDs must match")
         for role_id in task.agent_ids:
             self.registry.get(role_id)
         data: dict[str, Any] = self.state.load()
-        tasks = data.setdefault("tasks", {})
+        data.setdefault("tasks", {})
+        tasks = self._task_records(data)
         if task.id in tasks:
             raise ValueError(f"task already exists: {task.id}")
         tasks[task.id] = {
@@ -68,23 +119,30 @@ class Orchestrator:
         before its completion checkpoint is saved.
         """
         data = self.state.load()
-        record = data.get("tasks", {}).get(task_id)
-        if record is None:
+        records = self._task_records(data)
+        if task_id not in records:
             raise KeyError(f"unknown task: {task_id}")
+        record = self._validate_record(task_id, records[task_id])
         task_record = record["task"]
-        status = TaskStatus(task_record["status"])
+        try:
+            status = TaskStatus(task_record["status"])
+        except ValueError as exc:
+            raise ValueError("task record contains an unknown status") from exc
         resumable = {TaskStatus.RUNNING, TaskStatus.FAILED}
         if status not in {TaskStatus.QUEUED, TaskStatus.PLANNED}:
             if not resume or status not in resumable:
                 raise ValueError(f"task cannot run from status: {status.value}")
 
-        steps = tuple(
-            PlanStep(item["id"], item["description"], tuple(item["depends_on"]))
-            for item in record["plan"]["steps"]
-        )
-        plan = ExecutionPlan(task_id, steps)
-        execution = record.setdefault("execution", {})
-        completed_list = execution.setdefault("completed_steps", [])
+        try:
+            steps = tuple(
+                PlanStep(item["id"], item["description"], tuple(item["depends_on"]))
+                for item in record["plan"]["steps"]
+            )
+            plan = ExecutionPlan(task_id, steps)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"stored execution plan is invalid: {exc}") from exc
+        execution = record["execution"]
+        completed_list = execution["completed_steps"]
         known_ids = {step.id for step in plan.steps}
         completed = set(completed_list)
         if len(completed) != len(completed_list) or not completed.issubset(known_ids):
@@ -96,7 +154,7 @@ class Orchestrator:
         pending = {step.id: step for step in plan.steps if step.id not in completed}
         task_record["status"] = TaskStatus.RUNNING.value
         execution["failed_step"] = None
-        execution["attempts"] = int(execution.get("attempts", 0)) + 1
+        execution["attempts"] += 1
         self.state.save(data)
 
         step: PlanStep | None = None
@@ -129,7 +187,7 @@ class Orchestrator:
         self.state.save(data)
 
     def get_task_record(self, task_id: str) -> dict[str, Any]:
-        record = self.state.load().get("tasks", {}).get(task_id)
-        if record is None:
+        records = self._task_records(self.state.load())
+        if task_id not in records:
             raise KeyError(f"unknown task: {task_id}")
-        return record
+        return self._validate_record(task_id, records[task_id])
