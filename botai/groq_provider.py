@@ -37,6 +37,7 @@ class GroqFreeAdapter:
         max_requests: int = 10,
         max_output_tokens: int = 512,
         max_prompt_chars: int = 12_000,
+        max_response_bytes: int = 1_000_000,
         timeout_seconds: float = 20.0,
         opener: Callable[..., Any] = urlopen,
     ) -> None:
@@ -52,6 +53,8 @@ class GroqFreeAdapter:
             raise ValueError("max_output_tokens must be a positive integer")
         if type(max_prompt_chars) is not int or max_prompt_chars < 1:
             raise ValueError("max_prompt_chars must be a positive integer")
+        if type(max_response_bytes) is not int or max_response_bytes < 1:
+            raise ValueError("max_response_bytes must be a positive integer")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
             raise ValueError("timeout_seconds must be a positive number")
         if timeout_seconds <= 0:
@@ -63,6 +66,7 @@ class GroqFreeAdapter:
         self.max_requests = max_requests
         self.max_output_tokens = max_output_tokens
         self.max_prompt_chars = max_prompt_chars
+        self.max_response_bytes = max_response_bytes
         self.timeout_seconds = float(timeout_seconds)
         self._opener = opener
         self._requests_used = 0
@@ -132,7 +136,11 @@ class GroqFreeAdapter:
                         self._remote_remaining_requests = max(0, int(remaining_header))
                     except (TypeError, ValueError):
                         self._remote_remaining_requests = 0
-                raw_body = response.read()
+                raw_body = response.read(self.max_response_bytes + 1)
+                if not isinstance(raw_body, bytes):
+                    raise ProviderAccessError("Groq returned an invalid response body")
+                if len(raw_body) > self.max_response_bytes:
+                    raise ProviderAccessError("Groq response exceeded the local size limit")
         except HTTPError as exc:
             if exc.code == 429:
                 self._rate_limited = True
