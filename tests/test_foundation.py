@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from botai import __main__ as cli
 from botai.policy import PolicyError, load_json, validate_budget_policy
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,3 +49,47 @@ def test_permissions_policy_disallows_default_branch_writes() -> None:
     policy = load_json(ROOT / "policies" / "permissions-policy.json")
     assert policy["agent_permissions"]["may_write_default_branch"] is False
     assert policy["agent_permissions"]["may_modify_secrets"] is False
+
+
+def test_cli_lists_safe_task_summaries(tmp_path: Path, monkeypatch, capsys) -> None:
+    state_file = tmp_path / "state.json"
+    state_file.write_text(
+        json.dumps({
+            "tasks": {
+                "task-b": {
+                    "task": {"status": "failed", "title": "do not print title"},
+                    "plan": {"steps": [{"id": "a"}, {"id": "b"}]},
+                    "execution": {
+                        "completed_steps": ["a"],
+                        "failed_step": "b",
+                        "attempts": 2,
+                    },
+                }
+            }
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--list-tasks", "--state-file", str(state_file)]
+    )
+
+    assert cli.main() == 0
+    output = capsys.readouterr().out
+    assert '"task_id": "task-b"' in output
+    assert '"completed_step_count": 1' in output
+    assert '"failed_step": "b"' in output
+    assert "do not print title" not in output
+
+
+def test_cli_inspects_one_task(tmp_path: Path, monkeypatch, capsys) -> None:
+    state_file = tmp_path / "state.json"
+    state_file.write_text(
+        json.dumps({"tasks": {"task-a": {"task": {"status": "completed"}}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--task-id", "task-a", "--state-file", str(state_file)]
+    )
+
+    assert cli.main() == 0
+    assert '"status": "completed"' in capsys.readouterr().out
