@@ -22,8 +22,8 @@ class FakeResponse:
     def __exit__(self, *_args):
         return None
 
-    def read(self) -> bytes:
-        return self._body
+    def read(self, size: int = -1) -> bytes:
+        return self._body if size < 0 else self._body[:size]
 
 
 def completion(text: str = "hello") -> dict:
@@ -197,3 +197,20 @@ def test_groq_adapter_serializes_concurrent_request_budget() -> None:
     assert results.count("blocked") == 6
     assert calls == 2
     assert adapter.status().quota_remaining == 0
+
+
+def test_groq_adapter_rejects_oversized_response_body() -> None:
+    body = completion("x" * 100)
+    adapter = make_adapter(
+        lambda *_args, **_kwargs: FakeResponse(body), max_response_bytes=32
+    )
+    with pytest.raises(ProviderAccessError, match="response exceeded"):
+        adapter.generate("hello")
+
+
+def test_groq_adapter_validates_response_size_limit() -> None:
+    with pytest.raises(ValueError, match="max_response_bytes"):
+        make_adapter(
+            lambda *_args, **_kwargs: FakeResponse(completion()),
+            max_response_bytes=0,
+        )
