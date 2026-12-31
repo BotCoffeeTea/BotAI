@@ -119,3 +119,23 @@ def test_memory_rejects_nonstandard_json_constants(tmp_path, constant) -> None:
     )
     with pytest.raises(ValueError, match="line 1"):
         PersistentMemory(path).read_all()
+
+
+@pytest.mark.parametrize("timestamp", ["2027-01-01T00:00:00", "2027-01-01"])
+def test_memory_rejects_timezone_naive_timestamps(tmp_path, timestamp) -> None:
+    path = tmp_path / "events.jsonl"
+    record = {"timestamp": timestamp, "event_type": "task.done", "payload": {}}
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="timezone required"):
+        PersistentMemory(path).read_all()
+
+
+def test_memory_accepts_timezone_aware_timestamp(tmp_path) -> None:
+    path = tmp_path / "events.jsonl"
+    record = {
+        "timestamp": "2027-01-01T00:00:00+07:00",
+        "event_type": "task.done",
+        "payload": {},
+    }
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    assert PersistentMemory(path).read_all() == (record,)
