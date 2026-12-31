@@ -1,6 +1,8 @@
 """Tests for the opt-in Groq adapter without network access."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from urllib.error import HTTPError
 
 import pytest
@@ -154,3 +156,44 @@ def test_groq_adapter_rejects_empty_prompt_without_dispatch() -> None:
     with pytest.raises(ValueError, match="prompt"):
         adapter.generate(" ")
     assert called is False
+
+
+def test_groq_adapter_rejects_oversized_prompt_without_dispatch() -> None:
+    called = False
+
+    def opener(*_args, **_kwargs):
+        nonlocal called
+        called = True
+        return FakeResponse(completion())
+
+    adapter = make_adapter(opener, max_prompt_chars=4)
+    with pytest.raises(ValueError, match="exceeds local limit"):
+        adapter.generate("12345")
+    assert called is False
+
+
+def test_groq_adapter_serializes_concurrent_request_budget() -> None:
+    calls = 0
+    calls_lock = Lock()
+
+    def opener(*_args, **_kwargs):
+        nonlocal calls
+        with calls_lock:
+            calls += 1
+        return FakeResponse(completion())
+
+    adapter = make_adapter(opener, max_requests=2)
+
+    def dispatch(_index):
+        try:
+            return adapter.generate("hello")
+        except ProviderAccessError:
+            return "blocked"
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(dispatch, range(8)))
+
+    assert results.count("hello") == 2
+    assert results.count("blocked") == 6
+    assert calls == 2
+    assert adapter.status().quota_remaining == 0
