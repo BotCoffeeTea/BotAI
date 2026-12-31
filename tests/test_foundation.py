@@ -93,3 +93,37 @@ def test_cli_inspects_one_task(tmp_path: Path, monkeypatch, capsys) -> None:
 
     assert cli.main() == 0
     assert '"status": "completed"' in capsys.readouterr().out
+
+
+def test_cli_lists_malformed_records_without_crashing(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    state_file = tmp_path / "state.json"
+    state_file.write_text(
+        json.dumps({"tasks": {"broken": None, "partial": {"task": "invalid"}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--list-tasks", "--state-file", str(state_file)]
+    )
+
+    assert cli.main() == 0
+    output = capsys.readouterr().out
+    assert '"task_id": "broken"' in output
+    assert '"task_id": "partial"' in output
+    assert output.count('"status": "invalid"') == 2
+
+
+def test_cli_rejects_invalid_state_json_cleanly(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    state_file = tmp_path / "state.json"
+    state_file.write_text("{invalid", encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--list-tasks", "--state-file", str(state_file)]
+    )
+
+    with pytest.raises(SystemExit) as error:
+        cli.main()
+    assert error.value.code == 2
+    assert "cannot read state file" in capsys.readouterr().err
