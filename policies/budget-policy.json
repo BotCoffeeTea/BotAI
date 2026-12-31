@@ -1,0 +1,32 @@
+{
+  "budget": {
+    "mode": "free_only",
+    "allow_paid_services": false,
+    "allow_billing_activation": false,
+    "allow_larger_runners": false
+  },
+  "execution": {
+    "max_parallel_tasks": 4,
+    "max_repair_attempts": 3,
+    "max_evolution_cycles": 5,
+    "max_task_runtime_minutes": 30
+  },
+  "ai": {
+    "require_verified_free_access": true,
+    "max_calls_per_run": 20,
+    "max_retries": 2,
+    "paid_fallback": false,
+    "stop_when_quota_exhausted": true
+  },
+  "storage": {
+    "use_git_for_persistent_state": true,
+    "use_artifacts_for_temporary_outputs": true,
+    "artifact_retention_days": 7
+  },
+  "safety": {
+    "allow_secret_modification": false,
+    "allow_billing_changes": false,
+    "allow_permission_escalation": false,
+    "allow_production_destructive_actions": false
+  }
+}
