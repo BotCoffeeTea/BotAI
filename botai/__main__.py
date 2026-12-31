@@ -1,23 +1,70 @@
-"""Command-line checks for the BotAI V3 framework."""
+"""Command-line policy checks and read-only task inspection."""
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
+from typing import Any
 
 from botai.policy import load_json, validate_budget_policy
+from botai.state import StateStore
+
+
+def _task_summary(task_id: str, record: dict[str, Any]) -> dict[str, Any]:
+    task = record.get("task", {})
+    execution = record.get("execution", {})
+    plan = record.get("plan", {})
+    steps = plan.get("steps", [])
+    completed = execution.get("completed_steps", [])
+    return {
+        "task_id": task_id,
+        "status": task.get("status", "unknown"),
+        "step_count": len(steps) if isinstance(steps, list) else 0,
+        "completed_step_count": len(completed) if isinstance(completed, list) else 0,
+        "failed_step": execution.get("failed_step"),
+        "attempts": execution.get("attempts", 0),
+    }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="botai")
     parser.add_argument("--check-policy", action="store_true", help="validate free-only policy")
+    parser.add_argument("--list-tasks", action="store_true", help="list persisted task summaries")
+    parser.add_argument("--task-id", help="inspect one persisted task by ID")
+    parser.add_argument(
+        "--state-file",
+        type=Path,
+        default=Path(".botai/state.json"),
+        help="path to the local JSON state file (default: .botai/state.json)",
+    )
     args = parser.parse_args()
+
     if args.check_policy:
         root = Path(__file__).resolve().parents[1]
         validate_budget_policy(load_json(root / "policies" / "budget-policy.json"))
         print("BotAI policy: valid (free-only)")
-    else:
-        parser.print_help()
+        return 0
+
+    if args.list_tasks or args.task_id:
+        tasks = StateStore(args.state_file).load().get("tasks", {})
+        if not isinstance(tasks, dict):
+            parser.error("state file 'tasks' field must be an object")
+        if args.task_id:
+            record = tasks.get(args.task_id)
+            if record is None:
+                parser.error(f"unknown task: {args.task_id}")
+            print(json.dumps(_task_summary(args.task_id, record), indent=2))
+            return 0
+        summaries = [
+            _task_summary(task_id, record)
+            for task_id, record in sorted(tasks.items())
+            if isinstance(record, dict)
+        ]
+        print(json.dumps(summaries, indent=2))
+        return 0
+
+    parser.print_help()
     return 0
 
 
