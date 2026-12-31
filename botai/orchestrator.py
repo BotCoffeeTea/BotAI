@@ -40,7 +40,11 @@ class Orchestrator:
                 "task_id": plan.task_id,
                 "steps": [asdict(step) for step in plan.steps],
             },
-            "execution": {"completed_steps": [], "failed_step": None},
+            "execution": {
+                "completed_steps": [],
+                "failed_step": None,
+                "attempts": 0,
+            },
         }
         self.state.save(data)
 
@@ -50,12 +54,18 @@ class Orchestrator:
             raise ProviderAccessError("no verified free provider is configured")
         return self.provider.generate(prompt)
 
-    def execute_task(self, task_id: str, execute_step: Callable[[PlanStep], object]) -> None:
-        """Execute a stored DAG sequentially and persist progress after each step.
+    def execute_task(
+        self,
+        task_id: str,
+        execute_step: Callable[[PlanStep], object],
+        *,
+        resume: bool = False,
+    ) -> None:
+        """Execute a stored DAG, optionally resuming after an explicit caller decision.
 
-        Step handlers are supplied by trusted application code; task data cannot
-        select arbitrary functions. A failed step marks the task failed and stops
-        dependent work. Completed handlers are not automatically replayed.
+        Resumption skips persisted completed steps. The caller must ensure handlers
+        are idempotent because a process may stop after a handler's side effect but
+        before its completion checkpoint is saved.
         """
         data = self.state.load()
         record = data.get("tasks", {}).get(task_id)
@@ -63,24 +73,38 @@ class Orchestrator:
             raise KeyError(f"unknown task: {task_id}")
         task_record = record["task"]
         status = TaskStatus(task_record["status"])
+        resumable = {TaskStatus.RUNNING, TaskStatus.FAILED}
         if status not in {TaskStatus.QUEUED, TaskStatus.PLANNED}:
-            raise ValueError(f"task cannot run from status: {status.value}")
+            if not resume or status not in resumable:
+                raise ValueError(f"task cannot run from status: {status.value}")
 
         steps = tuple(
             PlanStep(item["id"], item["description"], tuple(item["depends_on"]))
             for item in record["plan"]["steps"]
         )
         plan = ExecutionPlan(task_id, steps)
-        completed = set(record.get("execution", {}).get("completed_steps", []))
+        execution = record.setdefault("execution", {})
+        completed_list = execution.setdefault("completed_steps", [])
+        known_ids = {step.id for step in plan.steps}
+        completed = set(completed_list)
+        if len(completed) != len(completed_list) or not completed.issubset(known_ids):
+            raise ValueError("execution checkpoint contains invalid completed step IDs")
+        for step in plan.steps:
+            if step.id in completed and not set(step.depends_on).issubset(completed):
+                raise ValueError("execution checkpoint violates step dependencies")
+
         pending = {step.id: step for step in plan.steps if step.id not in completed}
         task_record["status"] = TaskStatus.RUNNING.value
+        execution["failed_step"] = None
+        execution["attempts"] = int(execution.get("attempts", 0)) + 1
         self.state.save(data)
 
+        step: PlanStep | None = None
         try:
             while pending:
                 ready = [
-                    step for step in pending.values()
-                    if set(step.depends_on).issubset(completed)
+                    item for item in pending.values()
+                    if set(item.depends_on).issubset(completed)
                 ]
                 if not ready:
                     raise RuntimeError("task execution cannot make progress")
@@ -88,19 +112,20 @@ class Orchestrator:
                 execute_step(step)
                 completed.add(step.id)
                 del pending[step.id]
-                record["execution"]["completed_steps"] = [
+                execution["completed_steps"] = [
                     item.id for item in plan.steps if item.id in completed
                 ]
                 self.state.save(data)
         except Exception as exc:
             task_record["status"] = TaskStatus.FAILED.value
-            record["execution"]["failed_step"] = step.id if "step" in locals() else None
-            record["execution"]["error_type"] = type(exc).__name__
+            execution["failed_step"] = step.id if step is not None else None
+            execution["error_type"] = type(exc).__name__
             self.state.save(data)
             raise
 
         task_record["status"] = TaskStatus.COMPLETED.value
-        record["execution"]["failed_step"] = None
+        execution["failed_step"] = None
+        execution.pop("error_type", None)
         self.state.save(data)
 
     def get_task_record(self, task_id: str) -> dict[str, Any]:
