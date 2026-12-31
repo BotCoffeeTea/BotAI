@@ -19,7 +19,9 @@ class AuditReport:
     @property
     def summary(self) -> str:
         status = "PASS" if self.result.passed else "BLOCKED"
-        return f"{status}: {len(self.result.findings)} finding(s), {len(self.result.blocking)} blocker(s)"
+        findings = len(self.result.findings)
+        blockers = len(self.result.blocking)
+        return f"{status}: {findings} finding(s), {blockers} blocker(s)"
 
 
 class AdversarialAuditor:
