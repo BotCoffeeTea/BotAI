@@ -41,7 +41,7 @@ def test_policy_loader_rejects_malformed_json(tmp_path) -> None:
 
 def test_policy_loader_rejects_invalid_utf8(tmp_path) -> None:
     path = tmp_path / "policy.json"
-    path.write_bytes(b"\\xff\\xfe")
+    path.write_bytes(bytes([255, 254]))
     with pytest.raises(PolicyError, match="not valid UTF-8 JSON"):
         load_json(path)
 
