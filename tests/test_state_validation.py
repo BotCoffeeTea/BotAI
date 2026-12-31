@@ -29,3 +29,22 @@ def test_state_store_rejects_non_object_on_save(tmp_path, invalid_state) -> None
         StateStore(path).save(invalid_state)
 
     assert not path.exists()
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_state_store_rejects_nonstandard_json_constants(tmp_path, constant) -> None:
+    path = tmp_path / "state.json"
+    path.write_text('{"value": ' + constant + "}", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not valid UTF-8 JSON"):
+        StateStore(path).load()
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_state_store_rejects_non_finite_numbers_on_save(tmp_path, value) -> None:
+    path = tmp_path / "state.json"
+
+    with pytest.raises(ValueError):
+        StateStore(path).save({"value": value})
+
+    assert not path.exists()
