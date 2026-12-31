@@ -81,6 +81,7 @@ class Orchestrator:
         for role_id in task.agent_ids:
             self.registry.get(role_id)
         data: dict[str, Any] = self.state.load()
+        data.setdefault("tasks", {})
         tasks = self._task_records(data)
         if task.id in tasks:
             raise ValueError(f"task already exists: {task.id}")
