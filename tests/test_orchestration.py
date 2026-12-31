@@ -146,3 +146,65 @@ def test_orchestrator_stops_and_persists_failed_step(tmp_path: Path) -> None:
     assert record["execution"]["failed_step"] == "second"
     assert record["execution"]["error_type"] == "RuntimeError"
     assert "sensitive details" not in str(record)
+
+
+def test_orchestrator_resumes_failed_task_from_persisted_checkpoint(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    orchestrator = Orchestrator(AgentRegistry(), store)
+    task = Task("resume-1", "Resume plan")
+    plan = ExecutionPlan(
+        "resume-1",
+        (PlanStep("first", "First"), PlanStep("second", "Second", ("first",))),
+    )
+    orchestrator.enqueue(task, plan)
+
+    def fail_second(step: PlanStep) -> None:
+        if step.id == "second":
+            raise RuntimeError("temporary failure")
+
+    with pytest.raises(RuntimeError):
+        orchestrator.execute_task("resume-1", fail_second)
+
+    resumed: list[str] = []
+    orchestrator.execute_task("resume-1", lambda step: resumed.append(step.id), resume=True)
+
+    record = orchestrator.get_task_record("resume-1")
+    assert resumed == ["second"]
+    assert record["task"]["status"] == TaskStatus.COMPLETED.value
+    assert record["execution"]["attempts"] == 2
+    assert record["execution"]["failed_step"] is None
+    assert "error_type" not in record["execution"]
+
+
+def test_orchestrator_requires_explicit_resume_for_interrupted_task(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    orchestrator = Orchestrator(AgentRegistry(), store)
+    orchestrator.enqueue(
+        Task("resume-2", "Interrupted plan"),
+        ExecutionPlan("resume-2", (PlanStep("step", "Step"),)),
+    )
+    data = store.load()
+    data["tasks"]["resume-2"]["task"]["status"] = TaskStatus.RUNNING.value
+    store.save(data)
+
+    with pytest.raises(ValueError, match="cannot run"):
+        orchestrator.execute_task("resume-2", lambda step: None)
+
+    orchestrator.execute_task("resume-2", lambda step: None, resume=True)
+    assert orchestrator.get_task_record("resume-2")["task"]["status"] == TaskStatus.COMPLETED.value
+
+
+def test_orchestrator_rejects_invalid_resume_checkpoint(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    orchestrator = Orchestrator(AgentRegistry(), store)
+    orchestrator.enqueue(
+        Task("resume-3", "Invalid checkpoint"),
+        ExecutionPlan("resume-3", (PlanStep("first", "First"),)),
+    )
+    data = store.load()
+    data["tasks"]["resume-3"]["task"]["status"] = TaskStatus.FAILED.value
+    data["tasks"]["resume-3"]["execution"]["completed_steps"] = ["unknown"]
+    store.save(data)
+
+    with pytest.raises(ValueError, match="invalid completed step IDs"):
+        orchestrator.execute_task("resume-3", lambda step: None, resume=True)
