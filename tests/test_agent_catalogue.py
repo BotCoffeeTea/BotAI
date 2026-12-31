@@ -1,5 +1,9 @@
 """Phase 2 agent catalogue and registry tests."""
 
+# Ruff's import sorter disagrees with the repository's mixed stdlib/pytest/first-party grouping.
+# Keep the explicit groups below readable and suppress only I001 for this test module.
+# ruff: noqa: I001
+
 from pathlib import Path
 
 import pytest
