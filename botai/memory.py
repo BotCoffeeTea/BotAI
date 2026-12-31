@@ -15,14 +15,21 @@ class PersistentMemory:
         self.path = Path(path)
 
     def append(self, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
-        if not event_type.strip():
-            raise ValueError("event_type must be non-empty")
+        if not isinstance(event_type, str) or not event_type.strip():
+            raise ValueError("event_type must be a non-empty string")
+        if not isinstance(payload, dict):
+            raise ValueError("payload must be an object")
         record = {
             "timestamp": datetime.now(UTC).isoformat(),
             "event_type": event_type,
             "payload": payload,
         }
-        encoded = json.dumps(record, ensure_ascii=False, sort_keys=True)
+        try:
+            encoded = json.dumps(
+                record, ensure_ascii=False, sort_keys=True, allow_nan=False
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("memory payload must contain valid JSON values") from exc
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a", encoding="utf-8") as stream:
             stream.write(encoded + "\n")
@@ -32,19 +39,43 @@ class PersistentMemory:
         if not self.path.exists():
             return ()
         records: list[dict[str, Any]] = []
-        with self.path.open(encoding="utf-8") as stream:
-            for line_number, line in enumerate(stream, start=1):
-                try:
-                    record = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise ValueError(f"invalid memory record at line {line_number}") from exc
-                if not isinstance(record, dict) or not {
-                    "timestamp", "event_type", "payload"
-                }.issubset(record):
-                    raise ValueError(f"invalid memory record at line {line_number}")
-                if not isinstance(record["event_type"], str) or not isinstance(
-                    record["payload"], dict
-                ):
-                    raise ValueError(f"invalid memory record at line {line_number}")
-                records.append(record)
+        try:
+            with self.path.open(encoding="utf-8") as stream:
+                for line_number, line in enumerate(stream, start=1):
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(
+                            f"invalid memory record at line {line_number}"
+                        ) from exc
+                    if not isinstance(record, dict) or not {
+                        "timestamp", "event_type", "payload"
+                    }.issubset(record):
+                        raise ValueError(
+                            f"invalid memory record at line {line_number}"
+                        )
+                    timestamp = record["timestamp"]
+                    event_type = record["event_type"]
+                    payload = record["payload"]
+                    if not isinstance(timestamp, str):
+                        raise ValueError(
+                            f"invalid memory timestamp at line {line_number}"
+                        )
+                    try:
+                        datetime.fromisoformat(timestamp)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"invalid memory timestamp at line {line_number}"
+                        ) from exc
+                    if not isinstance(event_type, str) or not event_type.strip():
+                        raise ValueError(
+                            f"invalid memory event_type at line {line_number}"
+                        )
+                    if not isinstance(payload, dict):
+                        raise ValueError(
+                            f"invalid memory payload at line {line_number}"
+                        )
+                    records.append(record)
+        except UnicodeDecodeError as exc:
+            raise ValueError("memory file contains invalid UTF-8") from exc
         return tuple(records)
