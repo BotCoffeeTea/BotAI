@@ -1,0 +1,63 @@
+"""Tests for persistent event memory and evolution evaluation."""
+
+import pytest
+
+from botai.evolution import Direction, EvolutionEvaluator, Metric
+from botai.memory import PersistentMemory
+
+
+def test_memory_appends_and_reads_structured_events(tmp_path) -> None:
+    memory = PersistentMemory(tmp_path / "state" / "events.jsonl")
+    memory.append("task.completed", {"task_id": "task-1", "result": "ok"})
+    memory.append("quality.passed", {"task_id": "task-1"})
+    records = memory.read_all()
+    assert len(records) == 2
+    assert records[0]["event_type"] == "task.completed"
+    assert records[1]["payload"] == {"task_id": "task-1"}
+
+
+def test_memory_missing_file_is_empty(tmp_path) -> None:
+    assert PersistentMemory(tmp_path / "missing.jsonl").read_all() == ()
+
+
+def test_memory_rejects_corrupt_records(tmp_path) -> None:
+    path = tmp_path / "events.jsonl"
+    path.write_text("{bad json}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="line 1"):
+        PersistentMemory(path).read_all()
+
+
+def test_evolution_recommends_validated_improvement() -> None:
+    result = EvolutionEvaluator().evaluate(
+        Metric("success_rate", 0.8),
+        Metric("success_rate", 0.9),
+        checks_passed=True,
+        minimum_improvement=0.05,
+    )
+    assert result.recommended
+    assert result.improvement == pytest.approx(0.1)
+
+
+def test_evolution_blocks_failed_validation_and_regression() -> None:
+    evaluator = EvolutionEvaluator()
+    failed = evaluator.evaluate(
+        Metric("latency", 100, Direction.LOWER),
+        Metric("latency", 80, Direction.LOWER),
+        checks_passed=False,
+    )
+    regression = evaluator.evaluate(
+        Metric("success_rate", 0.9),
+        Metric("success_rate", 0.8),
+        checks_passed=True,
+    )
+    assert not failed.recommended
+    assert not regression.recommended
+
+
+def test_evolution_rejects_incomparable_metrics() -> None:
+    with pytest.raises(ValueError):
+        EvolutionEvaluator().evaluate(
+            Metric("quality", 1),
+            Metric("latency", 2),
+            checks_passed=True,
+        )
