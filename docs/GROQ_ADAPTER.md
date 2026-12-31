@@ -15,9 +15,11 @@ account's plan is Free before an inference request. Therefore
 automated verification. The account owner must inspect the Groq Console and
 confirm the account has not been upgraded to Developer or another paid tier.
 
-The adapter applies a local per-instance request cap and observes the
-`x-ratelimit-remaining-requests` response header when present. This is a
-conservative guard, not a durable daily quota ledger and not a guarantee of
+The adapter applies a local per-instance request cap, serializes concurrent
+calls against that cap, rejects prompts above a configurable character limit
+(default 12,000), and observes the `x-ratelimit-remaining-requests` response
+header when present. This is a
+conservative guard, not a durable cross-process or daily quota ledger and not a guarantee of
 provider-side free quota. A 429 response opens a circuit for that adapter
 instance. No retries, model changes, account changes, or paid fallback occur.
 
@@ -48,6 +50,7 @@ adapter = GroqFreeAdapter(
     free_access_confirmed=os.environ.get("BOTAI_GROQ_FREE_CONFIRMED") == "true",
     max_requests=5,
     max_output_tokens=512,
+    max_prompt_chars=12_000,
 )
 provider = GuardedProvider(adapter, max_calls_per_run=5)
 ```
