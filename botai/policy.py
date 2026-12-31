@@ -22,9 +22,20 @@ def load_json(path: str | Path) -> dict[str, Any]:
 
 def validate_budget_policy(policy: dict[str, Any]) -> None:
     """Enforce the non-negotiable free-only execution policy."""
-    budget = policy.get("budget", {})
-    ai = policy.get("ai", {})
-    safety = policy.get("safety", {})
+    if not isinstance(policy, dict):
+        raise PolicyError("policy must be a JSON object")
+
+    sections = {}
+    for name in ("budget", "ai", "safety"):
+        section = policy.get(name)
+        if not isinstance(section, dict):
+            raise PolicyError(f"policy.{name} must be an object")
+        sections[name] = section
+
+    budget = sections["budget"]
+    ai = sections["ai"]
+    safety = sections["safety"]
+
     if budget.get("mode") != "free_only":
         raise PolicyError("budget.mode must be 'free_only'")
     for key in ("allow_paid_services", "allow_billing_activation", "allow_larger_runners"):
