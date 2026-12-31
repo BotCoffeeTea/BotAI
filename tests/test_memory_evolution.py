@@ -107,3 +107,15 @@ def test_memory_rejects_invalid_record_fields(tmp_path, record) -> None:
     path.write_text(json.dumps(record) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="line 1"):
         PersistentMemory(path).read_all()
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_memory_rejects_nonstandard_json_constants(tmp_path, constant) -> None:
+    path = tmp_path / "events.jsonl"
+    path.write_text(
+        '{"timestamp":"2027-01-01T00:00:00+00:00",'
+        '"event_type":"task.done","payload":{"value":' + constant + '}}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="line 1"):
+        PersistentMemory(path).read_all()
