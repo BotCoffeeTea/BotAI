@@ -32,6 +32,21 @@ def test_policy_loader_rejects_nonstandard_json_constants(tmp_path, constant) ->
         load_json(path)
 
 
+@pytest.mark.parametrize(
+    "document",
+    [
+        '{"mode":"free_only","mode":"paid"}',
+        '{"budget":{"mode":"free_only","mode":"paid"}}',
+    ],
+)
+def test_policy_loader_rejects_duplicate_keys_at_any_depth(tmp_path, document) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text(document, encoding="utf-8")
+
+    with pytest.raises(PolicyError, match="not valid UTF-8 JSON"):
+        load_json(path)
+
+
 def test_policy_loader_rejects_malformed_json(tmp_path) -> None:
     path = tmp_path / "policy.json"
     path.write_text("{broken", encoding="utf-8")
