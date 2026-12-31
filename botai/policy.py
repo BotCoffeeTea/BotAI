@@ -11,12 +11,20 @@ class PolicyError(ValueError):
     """Raised when a BotAI policy is invalid."""
 
 
+def _reject_nonstandard_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant: {value}")
+
+
 def load_json(path: str | Path) -> dict[str, Any]:
-    """Load a JSON object from disk."""
-    with Path(path).open(encoding="utf-8") as stream:
-        value = json.load(stream)
+    """Load a strict UTF-8 JSON object from disk."""
+    source = Path(path)
+    try:
+        with source.open(encoding="utf-8") as stream:
+            value = json.load(stream, parse_constant=_reject_nonstandard_constant)
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+        raise PolicyError(f"{source} is not valid UTF-8 JSON") from exc
     if not isinstance(value, dict):
-        raise PolicyError(f"{path} must contain a JSON object")
+        raise PolicyError(f"{source} must contain a JSON object")
     return value
 
 
