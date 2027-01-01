@@ -325,3 +325,19 @@ def test_result_store_releases_unused_path_lock(tmp_path) -> None:
     gc.collect()
 
     assert lock_ref() is None
+
+
+
+@pytest.mark.skipif(__import__("os").name == "nt", reason="symlink creation may require Windows privileges")
+def test_append_through_symlink_uses_and_preserves_target(tmp_path) -> None:
+    target = tmp_path / "results.jsonl"
+    alias = tmp_path / "results-alias.jsonl"
+    target.write_text("", encoding="utf-8")
+    alias.symlink_to(target)
+
+    store = TaskAgentResultStore(alias)
+    saved = store.append(make_result("symlink target"))
+
+    assert alias.is_symlink()
+    assert target.read_text(encoding="utf-8").count('"record_id"') == 1
+    assert TaskAgentResultStore(alias).list() == (saved,)
