@@ -20,7 +20,7 @@ def _execute_shared_task(
 
     def record_execution(_: PlanStep) -> None:
         with Path(marker_path).open("a", encoding="utf-8") as stream:
-            stream.write("executed\\n")
+            stream.write("executed\n")
 
     try:
         orchestrator.execute_task("shared-task", record_execution)
