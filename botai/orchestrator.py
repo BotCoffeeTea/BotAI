@@ -115,24 +115,25 @@ class Orchestrator:
             raise ValueError("task and plan IDs must match")
         for role_id in task.agent_ids:
             self.registry.get(role_id)
-        data: dict[str, Any] = self.state.load()
-        data.setdefault("tasks", {})
-        tasks = self._task_records(data)
-        if task.id in tasks:
-            raise ValueError(f"task already exists: {task.id}")
-        tasks[task.id] = {
-            "task": {**asdict(task), "status": task.status.value},
-            "plan": {
-                "task_id": plan.task_id,
-                "steps": [asdict(step) for step in plan.steps],
-            },
-            "execution": {
-                "completed_steps": [],
-                "failed_step": None,
-                "attempts": 0,
-            },
-        }
-        self.state.save(data)
+        def add_task(data: dict[str, Any]) -> None:
+            data.setdefault("tasks", {})
+            tasks = self._task_records(data)
+            if task.id in tasks:
+                raise ValueError(f"task already exists: {task.id}")
+            tasks[task.id] = {
+                "task": {**asdict(task), "status": task.status.value},
+                "plan": {
+                    "task_id": plan.task_id,
+                    "steps": [asdict(step) for step in plan.steps],
+                },
+                "execution": {
+                    "completed_steps": [],
+                    "failed_step": None,
+                    "attempts": 0,
+                },
+            }
+
+        self.state.update(add_task)
 
     def run_inference(self, prompt: str) -> str:
         """Dispatch one model request only through the free-only provider guard."""
