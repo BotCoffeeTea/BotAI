@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
+from botai.interprocess_lock import interprocess_lock
 from botai.path_locks import lock_for_path
 
 T = TypeVar("T")
@@ -41,61 +42,70 @@ def _fsync_directory(directory: Path) -> None:
 
 
 class StateStore:
-    """Persist a JSON object and reject malformed state with clear errors."""
+    """Persist a JSON object with thread- and process-safe updates."""
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
 
+    def _load_unlocked(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return {}
+        try:
+            with self.path.open(encoding="utf-8") as stream:
+                value = json.load(
+                    stream,
+                    parse_constant=_reject_nonstandard_constant,
+                    object_pairs_hook=_reject_duplicate_keys,
+                )
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+            raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
+        if not isinstance(value, dict):
+            raise ValueError("state file must contain a JSON object")
+        return value
+
     def load(self) -> dict[str, Any]:
         with lock_for_path(self.path):
-            if not self.path.exists():
-                return {}
-            try:
-                with self.path.open(encoding="utf-8") as stream:
-                    value = json.load(
-                        stream,
-                        parse_constant=_reject_nonstandard_constant,
-                        object_pairs_hook=_reject_duplicate_keys,
-                    )
-            except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-                raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
-            if not isinstance(value, dict):
-                raise ValueError("state file must contain a JSON object")
-            return value
+            with interprocess_lock(self.path):
+                return self._load_unlocked()
+
+    def _save_unlocked(self, state: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
+        )
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                json.dump(
+                    state,
+                    stream,
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                    allow_nan=False,
+                )
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary_name, self.path)
+            _fsync_directory(self.path.parent)
+        except BaseException:
+            Path(temporary_name).unlink(missing_ok=True)
+            raise
 
     def save(self, state: dict[str, Any]) -> None:
         if not isinstance(state, dict):
             raise ValueError("state must be a JSON object")
         with lock_for_path(self.path):
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            descriptor, temporary_name = tempfile.mkstemp(
-                prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
-            )
-            try:
-                with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                    json.dump(
-                        state,
-                        stream,
-                        ensure_ascii=False,
-                        indent=2,
-                        sort_keys=True,
-                        allow_nan=False,
-                    )
-                    stream.write("\n")
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.replace(temporary_name, self.path)
-                _fsync_directory(self.path.parent)
-            except BaseException:
-                Path(temporary_name).unlink(missing_ok=True)
-                raise
+            with interprocess_lock(self.path):
+                self._save_unlocked(state)
 
     def update(self, mutate: Callable[[dict[str, Any]], T]) -> T:
-        """Atomically load, mutate, and persist state within this process."""
+        """Atomically load, mutate, and persist state across threads and processes."""
         if not callable(mutate):
             raise ValueError("mutate must be callable")
         with lock_for_path(self.path):
-            state = self.load()
-            result = mutate(state)
-            self.save(state)
-            return result
+            with interprocess_lock(self.path):
+                state = self._load_unlocked()
+                result = mutate(state)
+                self._save_unlocked(state)
+                return result
