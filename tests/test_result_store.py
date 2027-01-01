@@ -29,7 +29,7 @@ def test_append_and_read_round_trip(tmp_path) -> None:
 def test_jsonl_round_trip_preserves_unicode_and_embedded_newlines(tmp_path) -> None:
     path = tmp_path / "results.jsonl"
     store = TaskAgentResultStore(path)
-    response = "Đánh giá tiếng Việt: ổn định.\\nBước tiếp theo: kiểm thử 🚀"
+    response = "Đánh giá tiếng Việt: ổn định.\nBước tiếp theo: kiểm thử 🚀"
 
     saved = store.append(make_result(response))
 
@@ -108,7 +108,7 @@ def test_limit_does_not_hide_corrupt_older_records(tmp_path) -> None:
     store.append(make_result("older"))
     store.append(make_result("newest"))
     lines = path.read_text(encoding="utf-8").splitlines()
-    path.write_text("{invalid json}\\n" + lines[1] + "\\n", encoding="utf-8")
+    path.write_text("{invalid json}\n" + lines[1] + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="line 1"):
         store.list(limit=1)
@@ -139,7 +139,7 @@ def test_limit_must_be_positive_integer(tmp_path, limit) -> None:
 )
 def test_rejects_invalid_records(tmp_path, content: str) -> None:
     path = tmp_path / "results.jsonl"
-    path.write_text(content + "\\n", encoding="utf-8")
+    path.write_text(content + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="line 1"):
         TaskAgentResultStore(path).list()
@@ -149,7 +149,7 @@ def test_rejects_invalid_records(tmp_path, content: str) -> None:
 
 def test_rejects_invalid_utf8(tmp_path) -> None:
     path = tmp_path / "results.jsonl"
-    path.write_bytes(b"\\xff\\n")
+    path.write_bytes(b"\xff\n")
 
     with pytest.raises(ValueError, match="UTF-8"):
         TaskAgentResultStore(path).list()
@@ -232,7 +232,7 @@ def test_read_rejects_corruption_after_valid_record_without_returning_partial_da
     store = TaskAgentResultStore(path)
     store.append(make_result("valid record"))
     with path.open("a", encoding="utf-8") as stream:
-        stream.write('{"schema_version":2}\\n')
+        stream.write('{"schema_version":2}\n')
 
     with pytest.raises(ValueError, match="line 2"):
         store.list()
@@ -250,7 +250,7 @@ def test_rejects_duplicate_keys_inside_nested_result(tmp_path) -> None:
         '"task_id": "task-1", "task_id": "shadowed"',
         1,
     )
-    path.write_text(encoded + "\\n", encoding="utf-8")
+    path.write_text(encoded + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="line 1"):
         store.list()
