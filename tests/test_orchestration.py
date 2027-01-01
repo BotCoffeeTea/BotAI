@@ -368,3 +368,39 @@ def test_concurrent_task_execution_preserves_each_tasks_checkpoints(tmp_path: Pa
         assert record["execution"]["completed_steps"] == ["step-1", "step-2"]
         assert record["execution"]["attempts"] == 1
 
+def test_concurrent_resume_cannot_execute_same_task_twice(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    state_path = tmp_path / "same-task-state.json"
+    first = Orchestrator(AgentRegistry(), StateStore(state_path))
+    second = Orchestrator(AgentRegistry(), StateStore(state_path))
+    first.enqueue(
+        Task("same-task", "Run once"),
+        ExecutionPlan("same-task", (PlanStep("step", "Only step"),)),
+    )
+    handler_started = Event()
+    release_handler = Event()
+    calls: list[str] = []
+
+    def execute(step: PlanStep) -> None:
+        calls.append(step.id)
+        handler_started.set()
+        assert release_handler.wait(timeout=3)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        running = pool.submit(first.execute_task, "same-task", execute)
+        assert handler_started.wait(timeout=3)
+        duplicate = pool.submit(
+            second.execute_task, "same-task", lambda step: calls.append("duplicate"), resume=True
+        )
+        release_handler.set()
+        running.result(timeout=5)
+        with pytest.raises(ValueError, match="cannot run"):
+            duplicate.result(timeout=5)
+
+    assert calls == ["step"]
+    record = first.get_task_record("same-task")
+    assert record["task"]["status"] == TaskStatus.COMPLETED.value
+    assert record["execution"]["attempts"] == 1
+
