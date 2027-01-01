@@ -23,6 +23,15 @@ class Orchestrator:
         provider: GuardedProvider | None = None,
         scheduler: Scheduler | None = None,
     ) -> None:
+        if not isinstance(registry, AgentRegistry):
+            raise ValueError("registry must be an AgentRegistry instance")
+        if not isinstance(state, StateStore):
+            raise ValueError("state must be a StateStore instance")
+        if provider is not None and not isinstance(provider, GuardedProvider):
+            raise ValueError("provider must be a GuardedProvider instance or None")
+        if scheduler is not None and not isinstance(scheduler, Scheduler):
+            raise ValueError("scheduler must be a Scheduler instance or None")
+
         self.registry = registry
         self.state = state
         self.provider = provider
