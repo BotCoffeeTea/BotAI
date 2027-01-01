@@ -48,3 +48,18 @@ def test_state_store_rejects_non_finite_numbers_on_save(tmp_path, value) -> None
         StateStore(path).save({"value": value})
 
     assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    "raw_state",
+    [
+        '{"task": 1, "task": 2}',
+        '{"tasks": {"task-1": {"status": "queued", "status": "failed"}}}',
+    ],
+)
+def test_state_store_rejects_duplicate_json_keys(tmp_path, raw_state: str) -> None:
+    path = tmp_path / "state.json"
+    path.write_text(raw_state, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not valid UTF-8 JSON"):
+        StateStore(path).load()
