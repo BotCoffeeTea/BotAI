@@ -91,6 +91,10 @@ class Orchestrator:
         return record
 
     def enqueue(self, task: Task, plan: ExecutionPlan) -> None:
+        if not isinstance(task, Task):
+            raise ValueError("task must be a Task instance")
+        if not isinstance(plan, ExecutionPlan):
+            raise ValueError("plan must be an ExecutionPlan instance")
         if task.id != plan.task_id:
             raise ValueError("task and plan IDs must match")
         for role_id in task.agent_ids:
@@ -133,6 +137,13 @@ class Orchestrator:
         are idempotent because a process may stop after a handler's side effect but
         before its completion checkpoint is saved.
         """
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        if not callable(execute_step):
+            raise ValueError("execute_step must be callable")
+        if type(resume) is not bool:
+            raise ValueError("resume must be a boolean")
+
         data = self.state.load()
         records = self._task_records(data)
         if task_id not in records:
