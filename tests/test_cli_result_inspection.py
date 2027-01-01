@@ -138,7 +138,7 @@ def test_cli_reports_invalid_utf8_instead_of_returning_partial_results(
     tmp_path, monkeypatch
 ) -> None:
     path = tmp_path / "invalid-utf8.jsonl"
-    path.write_bytes(b"\\xff\\n")
+    path.write_bytes(b"\xff\n")
     monkeypatch.setattr(
         "sys.argv", ["botai", "--list-agent-results", "--result-file", str(path)]
     )
