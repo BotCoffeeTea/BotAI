@@ -6,7 +6,11 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
+
+from botai.path_locks import lock_for_path
+
+T = TypeVar("T")
 
 
 def _reject_nonstandard_constant(value: str) -> None:
@@ -42,43 +46,55 @@ class StateStore:
         self.path = Path(path)
 
     def load(self) -> dict[str, Any]:
-        if not self.path.exists():
-            return {}
-        try:
-            with self.path.open(encoding="utf-8") as stream:
-                value = json.load(
-                    stream,
-                    parse_constant=_reject_nonstandard_constant,
-                    object_pairs_hook=_reject_duplicate_keys,
-                )
-        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-            raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
-        if not isinstance(value, dict):
-            raise ValueError("state file must contain a JSON object")
-        return value
+        with lock_for_path(self.path):
+            if not self.path.exists():
+                return {}
+            try:
+                with self.path.open(encoding="utf-8") as stream:
+                    value = json.load(
+                        stream,
+                        parse_constant=_reject_nonstandard_constant,
+                        object_pairs_hook=_reject_duplicate_keys,
+                    )
+            except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+                raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
+            if not isinstance(value, dict):
+                raise ValueError("state file must contain a JSON object")
+            return value
 
     def save(self, state: dict[str, Any]) -> None:
         if not isinstance(state, dict):
             raise ValueError("state must be a JSON object")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
-        )
-        try:
-            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-                json.dump(
-                    state,
-                    stream,
-                    ensure_ascii=False,
-                    indent=2,
-                    sort_keys=True,
-                    allow_nan=False,
-                )
-                stream.write("\n")
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary_name, self.path)
-            _fsync_directory(self.path.parent)
-        except BaseException:
-            Path(temporary_name).unlink(missing_ok=True)
-            raise
+        with lock_for_path(self.path):
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
+            )
+            try:
+                with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                    json.dump(
+                        state,
+                        stream,
+                        ensure_ascii=False,
+                        indent=2,
+                        sort_keys=True,
+                        allow_nan=False,
+                    )
+                    stream.write("\\n")
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary_name, self.path)
+                _fsync_directory(self.path.parent)
+            except BaseException:
+                Path(temporary_name).unlink(missing_ok=True)
+                raise
+
+    def update(self, mutate: Any) -> T:
+        """Atomically load, mutate, and persist state within this process."""
+        if not callable(mutate):
+            raise ValueError("mutate must be callable")
+        with lock_for_path(self.path):
+            state = self.load()
+            result = mutate(state)
+            self.save(state)
+            return result
