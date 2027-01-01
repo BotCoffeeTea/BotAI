@@ -215,7 +215,10 @@ def test_evolution_requires_boolean_validation_result(checks_passed) -> None:
         )
 
 
-@pytest.mark.parametrize("baseline,candidate", [(None, Metric("quality", 2.0)), (Metric("quality", 1.0), None)])
+@pytest.mark.parametrize(
+    "baseline,candidate",
+    [(None, Metric("quality", 2.0)), (Metric("quality", 1.0), None)],
+)
 def test_evolution_rejects_non_metric_inputs(baseline, candidate) -> None:
     with pytest.raises(ValueError, match="Metric instances"):
         EvolutionEvaluator().evaluate(baseline, candidate, checks_passed=True)
