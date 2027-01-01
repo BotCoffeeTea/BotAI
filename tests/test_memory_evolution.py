@@ -157,3 +157,20 @@ def test_memory_rejects_duplicate_json_keys(tmp_path, raw_record: str) -> None:
 
     with pytest.raises(ValueError, match="line 1"):
         PersistentMemory(path).read_all()
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {1: "numeric key"},
+        {"nested": {True: "boolean key"}},
+        {1: "numeric key", "1": "string key"},
+    ],
+)
+def test_memory_rejects_non_string_object_keys_without_writing(tmp_path, payload) -> None:
+    path = tmp_path / "events.jsonl"
+    memory = PersistentMemory(path)
+
+    with pytest.raises(ValueError, match="keys must be strings"):
+        memory.append("task.completed", payload)
+
+    assert not path.exists()
