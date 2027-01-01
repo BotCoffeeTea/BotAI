@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from botai.__main__ import main
 from botai.models import TaskAgentResult
 from botai.result_store import TaskAgentResultStore
@@ -103,8 +105,6 @@ def test_cli_result_limit_rejects_zero(tmp_path, monkeypatch) -> None:
         "sys.argv",
         ["botai", "--list-agent-results", "--result-file", str(path), "--result-limit", "0"],
     )
-
-    import pytest
 
     with pytest.raises(SystemExit) as error:
         main()
