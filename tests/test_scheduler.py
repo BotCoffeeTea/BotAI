@@ -192,7 +192,6 @@ def test_concurrent_close_calls_wait_for_executor_shutdown() -> None:
     assert second_finished.is_set()
 
 
-
 def test_scheduler_map_refills_worker_when_later_item_finishes_first() -> None:
     release_first = Event()
     second_finished = Event()
