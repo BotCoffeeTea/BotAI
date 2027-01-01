@@ -1,4 +1,4 @@
-""""Additional malformed-policy regression tests."""
+"""Additional malformed-policy regression tests."""
 
 from pathlib import Path
 
@@ -23,4 +23,3 @@ def test_policy_rejects_non_object_sections(section, invalid_value) -> None:
 def test_policy_rejects_non_object_root(invalid_policy) -> None:
     with pytest.raises(PolicyError, match="policy must be an object"):
         validate_budget_policy(invalid_policy)
-"
