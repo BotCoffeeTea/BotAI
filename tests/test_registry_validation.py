@@ -36,9 +36,8 @@ def test_agent_role_rejects_invalid_fields(field, value, message):
 
 
 def test_registry_rejects_non_role_registration():
-    registry = AgentRegistry()
     with pytest.raises(ValueError, match="AgentRole"):
-        registry.register({"id": "planner"})
+        AgentRegistry().register({"id": "planner"})
 
 
 @pytest.mark.parametrize("role_id", [None, "", " "])
@@ -107,3 +106,13 @@ def test_catalogue_rejects_invalid_utf8(tmp_path):
     path.write_bytes(bytes([255, 254]))
     with pytest.raises(ValueError, match="strict UTF-8 JSON"):
         AgentRegistry.from_file(path)
+
+
+def test_catalogue_reports_missing_file_as_value_error(tmp_path):
+    with pytest.raises(ValueError, match="cannot read catalogue"):
+        AgentRegistry.from_file(tmp_path / "missing.json")
+
+
+def test_catalogue_reports_directory_path_as_value_error(tmp_path):
+    with pytest.raises(ValueError, match="cannot read catalogue"):
+        AgentRegistry.from_file(tmp_path)
