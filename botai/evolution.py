@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -18,8 +19,16 @@ class Metric:
     direction: Direction = Direction.HIGHER
 
     def __post_init__(self) -> None:
-        if not self.name.strip():
-            raise ValueError("metric name must be non-empty")
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("metric name must be a non-empty string")
+        if (
+            isinstance(self.value, bool)
+            or not isinstance(self.value, (int, float))
+            or not math.isfinite(self.value)
+        ):
+            raise ValueError("metric value must be a finite number")
+        if not isinstance(self.direction, Direction):
+            raise ValueError("metric direction must be a Direction")
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,12 +49,21 @@ class EvolutionEvaluator:
         checks_passed: bool,
         minimum_improvement: float = 0.0,
     ) -> EvolutionDecision:
+        if not isinstance(baseline, Metric) or not isinstance(candidate, Metric):
+            raise ValueError("baseline and candidate must be Metric instances")
+        if type(checks_passed) is not bool:
+            raise ValueError("checks_passed must be a boolean")
         if baseline.name != candidate.name:
             raise ValueError("baseline and candidate metric names must match")
         if baseline.direction != candidate.direction:
             raise ValueError("baseline and candidate metric directions must match")
-        if minimum_improvement < 0:
-            raise ValueError("minimum_improvement must be non-negative")
+        if (
+            isinstance(minimum_improvement, bool)
+            or not isinstance(minimum_improvement, (int, float))
+            or not math.isfinite(minimum_improvement)
+            or minimum_improvement < 0
+        ):
+            raise ValueError("minimum_improvement must be a finite non-negative number")
 
         delta = candidate.value - baseline.value
         improvement = delta if baseline.direction is Direction.HIGHER else -delta
