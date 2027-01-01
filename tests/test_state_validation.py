@@ -63,3 +63,15 @@ def test_state_store_rejects_duplicate_json_keys(tmp_path, raw_state: str) -> No
 
     with pytest.raises(ValueError, match="not valid UTF-8 JSON"):
         StateStore(path).load()
+
+
+def test_failed_serialization_preserves_existing_state_and_cleans_temp_file(tmp_path) -> None:
+    path = tmp_path / "state.json"
+    store = StateStore(path)
+    store.save({"revision": 1})
+
+    with pytest.raises(TypeError):
+        store.save({"revision": 2, "unsupported": object()})
+
+    assert store.load() == {"revision": 1}
+    assert list(tmp_path.glob(".state.json.*.tmp")) == []
