@@ -107,35 +107,36 @@ class TaskAgentResultStore:
         """Read validated records, optionally filtering and retaining the newest limit."""
         if limit is not None and (type(limit) is not int or limit < 1):
             raise ValueError("limit must be a positive integer or None")
-        if not self.path.exists():
-            return ()
-        records: list[dict[str, Any]] | deque[dict[str, Any]]
-        records = [] if limit is None else deque(maxlen=limit)
-        try:
-            with self.path.open("r", encoding="utf-8") as stream:
-                for line_number, line in enumerate(stream, start=1):
-                    try:
-                        raw = json.loads(
-                            line,
-                            parse_constant=_reject_constant,
-                            object_pairs_hook=_reject_duplicate_keys,
-                        )
-                        record = self._validate_record(raw)
-                    except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-                        raise ValueError(
-                            f"invalid task-agent result record at line {line_number}"
-                        ) from exc
-                    result = record["result"]
-                    if (
-                        (record_id is None or record["record_id"] == record_id)
-                        and (task_id is None or result["task_id"] == task_id)
-                        and (role_id is None or result["role_id"] == role_id)
-                        and (step_id is None or result["step_id"] == step_id)
-                    ):
-                        records.append(record)
-        except UnicodeDecodeError as exc:
-            raise ValueError("result store contains invalid UTF-8") from exc
-        return tuple(records)
+        with self._lock:
+            if not self.path.exists():
+                return ()
+            records: list[dict[str, Any]] | deque[dict[str, Any]]
+            records = [] if limit is None else deque(maxlen=limit)
+            try:
+                with self.path.open("r", encoding="utf-8") as stream:
+                    for line_number, line in enumerate(stream, start=1):
+                        try:
+                            raw = json.loads(
+                                line,
+                                parse_constant=_reject_constant,
+                                object_pairs_hook=_reject_duplicate_keys,
+                            )
+                            record = self._validate_record(raw)
+                        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+                            raise ValueError(
+                                f"invalid task-agent result record at line {line_number}"
+                            ) from exc
+                        result = record["result"]
+                        if (
+                            (record_id is None or record["record_id"] == record_id)
+                            and (task_id is None or result["task_id"] == task_id)
+                            and (role_id is None or result["role_id"] == role_id)
+                            and (step_id is None or result["step_id"] == step_id)
+                        ):
+                            records.append(record)
+            except UnicodeDecodeError as exc:
+                raise ValueError("result store contains invalid UTF-8") from exc
+            return tuple(records)
 
     def list_metadata(
         self,
