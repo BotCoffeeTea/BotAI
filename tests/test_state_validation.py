@@ -75,3 +75,23 @@ def test_failed_serialization_preserves_existing_state_and_cleans_temp_file(tmp_
 
     assert store.load() == {"revision": 1}
     assert list(tmp_path.glob(".state.json.*.tmp")) == []
+
+
+def test_failed_atomic_replace_preserves_existing_state_and_cleans_temp_file(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "state.json"
+    store = StateStore(path)
+    store.save({"revision": 1})
+
+    def fail_replace(source, destination) -> None:
+        raise OSError("simulated atomic replace failure")
+
+    monkeypatch.setattr("botai.state.os.replace", fail_replace)
+
+    with pytest.raises(OSError, match="simulated atomic replace failure"):
+        store.save({"revision": 2})
+
+    assert store.load() == {"revision": 1}
+    assert list(tmp_path.glob(".state.json.*.tmp")) == []
+"
