@@ -96,7 +96,9 @@ class AgentRegistry:
                 object_pairs_hook=_reject_duplicate_keys,
             )
         except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-            raise ValueError("cannot read catalogue: expected an accessible strict UTF-8 JSON file") from exc
+            raise ValueError(
+                "cannot read catalogue: expected an accessible strict UTF-8 JSON file"
+            ) from exc
         if not isinstance(source, dict) or set(source) != {"version", "roles"}:
             raise ValueError("catalogue must contain only version and roles")
         if type(source["version"]) is not int or source["version"] != 1 or not isinstance(
