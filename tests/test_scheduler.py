@@ -190,3 +190,34 @@ def test_concurrent_close_calls_wait_for_executor_shutdown() -> None:
     assert not second.is_alive()
     assert first_finished.is_set()
     assert second_finished.is_set()
+
+
+
+def test_scheduler_map_refills_worker_when_later_item_finishes_first() -> None:
+    release_first = Event()
+    second_finished = Event()
+    third_started = Event()
+    results: list[list[int]] = []
+
+    def run(value: int) -> int:
+        if value == 0:
+            if not release_first.wait(timeout=5):
+                raise TimeoutError("test did not release first item")
+        elif value == 1:
+            second_finished.set()
+        elif value == 2:
+            third_started.set()
+        return value
+
+    with Scheduler(max_workers=2) as scheduler:
+        caller = Thread(target=lambda: results.append(scheduler.map(run, range(3))))
+        caller.start()
+        try:
+            assert second_finished.wait(timeout=5)
+            assert third_started.wait(timeout=5)
+        finally:
+            release_first.set()
+            caller.join(timeout=5)
+
+    assert not caller.is_alive()
+    assert results == [[0, 1, 2]]
