@@ -1,4 +1,7 @@
-""""Tests for task-step scoped agent dispatch."""
+"""Tests for task-step scoped agent dispatch."""
+
+import json
+from pathlib import Path
 
 import pytest
 
@@ -145,3 +148,15 @@ def test_task_agent_result_rejects_non_string_values() -> None:
     payload["response"] = 7
     with pytest.raises(ValueError, match="response"):
         TaskAgentResult.from_dict(payload)
+
+
+def test_task_agent_result_schema_matches_model_contract() -> None:
+    schema_path = Path(__file__).parents[1] / "schemas" / "task-agent-result.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == {
+        "task_id", "role_id", "step_id", "response", "generated_at"
+    }
+    assert set(schema["properties"]) == set(schema["required"])
+    assert schema["properties"]["generated_at"]["format"] == "date-time"
