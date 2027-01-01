@@ -11,6 +11,7 @@ import pytest
 from botai.models import TaskAgentResult
 from botai.result_store import ResultStoreConflictError, TaskAgentResultStore
 
+
 def make_result(response: str = "Review passed.") -> TaskAgentResult:
     return TaskAgentResult(
         "task-1", "engineer", "step-1", response, "2027-01-01T00:00:00+00:00"
