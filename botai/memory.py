@@ -81,8 +81,10 @@ class PersistentMemory:
         except (TypeError, ValueError) as exc:
             raise ValueError("memory payload must contain valid JSON values") from exc
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as stream:
-            stream.write(encoded + "\n")
+        with self._lock:
+            with self.path.open("a", encoding="utf-8") as stream:
+                stream.write(encoded + "\n")
+                stream.flush()
         return record
 
     def read_all(self) -> tuple[dict[str, Any], ...]:
