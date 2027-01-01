@@ -121,6 +121,35 @@ class TaskAgentResultStore:
             raise ValueError("result store contains invalid UTF-8") from exc
         return tuple(records)
 
+    def list_metadata(
+        self,
+        task_id: str | None = None,
+        role_id: str | None = None,
+        step_id: str | None = None,
+        limit: int | None = None,
+        record_id: str | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Return safe result metadata without exposing generated response text."""
+        records = self.list(
+            task_id=task_id,
+            role_id=role_id,
+            step_id=step_id,
+            limit=limit,
+            record_id=record_id,
+        )
+        return tuple(
+            {
+                "record_id": record["record_id"],
+                "task_id": record["result"]["task_id"],
+                "role_id": record["result"]["role_id"],
+                "step_id": record["result"]["step_id"],
+                "generated_at": record["result"]["generated_at"],
+                "stored_at": record["stored_at"],
+                "idempotency_key_present": record["idempotency_key"] is not None,
+            }
+            for record in records
+        )
+
     def append(
         self, result: TaskAgentResult, *, idempotency_key: str | None = None
     ) -> dict[str, Any]:

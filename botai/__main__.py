@@ -51,20 +51,6 @@ def _task_summary(task_id: str, record: Any) -> dict[str, Any]:
     }
 
 
-def _result_summary(record: dict[str, Any]) -> dict[str, Any]:
-    """Return result metadata without exposing the generated response text."""
-    result = record["result"]
-    return {
-        "record_id": record["record_id"],
-        "task_id": result["task_id"],
-        "role_id": result["role_id"],
-        "step_id": result["step_id"],
-        "generated_at": result["generated_at"],
-        "stored_at": record["stored_at"],
-        "idempotency_key_present": record["idempotency_key"] is not None,
-    }
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(prog="botai")
     parser.add_argument(
@@ -118,7 +104,7 @@ def main() -> int:
         or args.result_step_id
     ):
         try:
-            records = TaskAgentResultStore(args.result_file).list(
+            records = TaskAgentResultStore(args.result_file).list_metadata(
                 task_id=args.result_task_id,
                 role_id=args.result_role_id,
                 step_id=args.result_step_id,
@@ -127,7 +113,7 @@ def main() -> int:
             )
         except (OSError, UnicodeError, ValueError) as exc:
             parser.error(f"cannot read result file: {exc}")
-        print(json.dumps([_result_summary(record) for record in records], indent=2))
+        print(json.dumps(records, indent=2))
         return 0
 
     if args.list_tasks or args.task_id:
