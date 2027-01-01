@@ -12,13 +12,14 @@ from pathlib import Path
 
 @contextmanager
 def interprocess_lock(path: str | Path) -> Iterator[None]:
-    """Hold an exclusive OS lock associated with *path*.
+    """Hold an exclusive OS lock associated with the resolved *path*.
 
-    The stable sibling lock file is intentionally retained: unlinking it after
-    release can split waiters across different inodes. Locks are advisory and
-    protect cooperating BotAI processes only.
+    Resolving the target ensures symlink and relative-path aliases coordinate
+    through the same stable sibling lock file. The lock file is intentionally
+    retained: unlinking it after release can split waiters across different
+    inodes. Locks are advisory and protect cooperating BotAI processes only.
     """
-    target = Path(path)
+    target = Path(path).resolve()
     lock_path = target.with_name(f".{target.name}.lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+b") as stream:
