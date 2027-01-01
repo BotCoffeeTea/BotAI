@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botai.dev/schemas/task-agent-result.schema.json",
+  "title": "BotAI Task Agent Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "role_id", "step_id", "response", "generated_at"],
+  "properties": {
+    "task_id": {"type": "string", "minLength": 1},
+    "role_id": {"type": "string", "minLength": 1},
+    "step_id": {"type": "string", "minLength": 1},
+    "response": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "format": "date-time"}
+  }
+}
