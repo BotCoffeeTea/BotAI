@@ -1,4 +1,4 @@
-""""Regression tests for malformed and invalid state-store data."""
+"""Regression tests for malformed and invalid state-store data."""
 
 import pytest
 
@@ -94,4 +94,3 @@ def test_failed_atomic_replace_preserves_existing_state_and_cleans_temp_file(
 
     assert store.load() == {"revision": 1}
     assert list(tmp_path.glob(".state.json.*.tmp")) == []
-"
