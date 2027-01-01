@@ -9,6 +9,7 @@ from typing import Any
 from botai.models import ExecutionPlan, PlanStep, Task, TaskStatus
 from botai.provider import GuardedProvider, ProviderAccessError
 from botai.registry import AgentRegistry
+from botai.scheduler import Scheduler
 from botai.state import StateStore
 
 
@@ -20,10 +21,12 @@ class Orchestrator:
         registry: AgentRegistry,
         state: StateStore,
         provider: GuardedProvider | None = None,
+        scheduler: Scheduler | None = None,
     ) -> None:
         self.registry = registry
         self.state = state
         self.provider = provider
+        self.scheduler = scheduler or Scheduler(max_workers=1)
 
     @staticmethod
     def _task_records(data: dict[str, Any]) -> dict[str, Any]:
@@ -166,14 +169,30 @@ class Orchestrator:
                 ]
                 if not ready:
                     raise RuntimeError("task execution cannot make progress")
-                step = ready[0]
-                execute_step(step)
-                completed.add(step.id)
-                del pending[step.id]
-                execution["completed_steps"] = [
-                    item.id for item in plan.steps if item.id in completed
-                ]
-                self.state.save(data)
+                def run_ready(item: PlanStep) -> tuple[str, Exception | None]:
+                    try:
+                        execute_step(item)
+                    except Exception as exc:
+                        return item.id, exc
+                    return item.id, None
+
+                results = self.scheduler.map(run_ready, ready)
+                first_error: Exception | None = None
+                for step_id, error in results:
+                    if error is not None:
+                        if first_error is None:
+                            first_error = error
+                        continue
+                    completed.add(step_id)
+                    del pending[step_id]
+                    execution["completed_steps"] = [
+                        item.id for item in plan.steps if item.id in completed
+                    ]
+                    self.state.save(data)
+                if first_error is not None:
+                    failed = next(item for item in ready if item.id not in completed)
+                    step = failed
+                    raise first_error
         except Exception as exc:
             task_record["status"] = TaskStatus.FAILED.value
             execution["failed_step"] = step.id if step is not None else None
