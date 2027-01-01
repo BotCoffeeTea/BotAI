@@ -263,3 +263,62 @@ def test_orchestrator_rejects_malformed_step_and_attempt_count(tmp_path: Path) -
 
     with pytest.raises(ValueError, match="attempts must be a non-negative integer"):
         orchestrator.execute_task("malformed-step", lambda step: None)
+
+
+def test_orchestrator_runs_independent_steps_with_bounded_scheduler(tmp_path: Path) -> None:
+    from threading import Barrier
+
+    barrier = Barrier(2)
+    orchestrator = Orchestrator(
+        AgentRegistry(),
+        StateStore(tmp_path / "parallel-state.json"),
+        scheduler=Scheduler(max_workers=2),
+    )
+    orchestrator.enqueue(
+        Task("parallel-1", "Run independent work"),
+        ExecutionPlan(
+            "parallel-1",
+            (PlanStep("left", "Left"), PlanStep("right", "Right")),
+        ),
+    )
+    executed: list[str] = []
+
+    def execute(step: PlanStep) -> None:
+        barrier.wait(timeout=3)
+        executed.append(step.id)
+
+    orchestrator.execute_task("parallel-1", execute)
+
+    assert set(executed) == {"left", "right"}
+    record = orchestrator.get_task_record("parallel-1")
+    assert set(record["execution"]["completed_steps"]) == {"left", "right"}
+    assert record["task"]["status"] == TaskStatus.COMPLETED.value
+
+
+def test_orchestrator_persists_successful_steps_when_parallel_peer_fails(
+    tmp_path: Path,
+) -> None:
+    orchestrator = Orchestrator(
+        AgentRegistry(),
+        StateStore(tmp_path / "parallel-failure-state.json"),
+        scheduler=Scheduler(max_workers=2),
+    )
+    orchestrator.enqueue(
+        Task("parallel-2", "Partial failure"),
+        ExecutionPlan(
+            "parallel-2",
+            (PlanStep("success", "Successful"), PlanStep("failure", "Failing")),
+        ),
+    )
+
+    def execute(step: PlanStep) -> None:
+        if step.id == "failure":
+            raise RuntimeError("parallel step failed")
+
+    with pytest.raises(RuntimeError, match="parallel step failed"):
+        orchestrator.execute_task("parallel-2", execute)
+
+    record = orchestrator.get_task_record("parallel-2")
+    assert record["task"]["status"] == TaskStatus.FAILED.value
+    assert record["execution"]["completed_steps"] == ["success"]
+    assert record["execution"]["failed_step"] == "failure"
