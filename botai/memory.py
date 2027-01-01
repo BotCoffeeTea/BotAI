@@ -88,57 +88,58 @@ class PersistentMemory:
         return record
 
     def read_all(self) -> tuple[dict[str, Any], ...]:
-        if not self.path.exists():
-            return ()
-        records: list[dict[str, Any]] = []
-        try:
-            with self.path.open(encoding="utf-8") as stream:
-                for line_number, line in enumerate(stream, start=1):
-                    try:
-                        record = json.loads(
-                            line,
-                            parse_constant=_reject_nonstandard_constant,
-                            object_pairs_hook=_reject_duplicate_keys,
-                        )
-                    except (json.JSONDecodeError, ValueError) as exc:
-                        raise ValueError(
-                            f"invalid memory record at line {line_number}"
-                        ) from exc
-                    if not isinstance(record, dict) or not {
-                        "timestamp", "event_type", "payload"
-                    }.issubset(record):
-                        raise ValueError(
-                            f"invalid memory record at line {line_number}"
-                        )
-                    timestamp = record["timestamp"]
-                    event_type = record["event_type"]
-                    payload = record["payload"]
-                    if not isinstance(timestamp, str):
-                        raise ValueError(
-                            f"invalid memory timestamp at line {line_number}"
-                        )
-                    try:
-                        parsed_timestamp = datetime.fromisoformat(timestamp)
-                    except ValueError as exc:
-                        raise ValueError(
-                            f"invalid memory timestamp at line {line_number}"
-                        ) from exc
-                    if (
-                        parsed_timestamp.tzinfo is None
-                        or parsed_timestamp.utcoffset() is None
-                    ):
-                        raise ValueError(
-                            f"invalid memory timestamp at line {line_number}: timezone required"
-                        )
-                    if not isinstance(event_type, str) or not event_type.strip():
-                        raise ValueError(
-                            f"invalid memory event_type at line {line_number}"
-                        )
-                    if not isinstance(payload, dict):
-                        raise ValueError(
-                            f"invalid memory payload at line {line_number}"
-                        )
-                    records.append(record)
-        except UnicodeDecodeError as exc:
-            raise ValueError("memory file contains invalid UTF-8") from exc
-        return tuple(records)
+        with self._lock:
+            if not self.path.exists():
+                return ()
+            records: list[dict[str, Any]] = []
+            try:
+                with self.path.open(encoding="utf-8") as stream:
+                    for line_number, line in enumerate(stream, start=1):
+                        try:
+                            record = json.loads(
+                                line,
+                                parse_constant=_reject_nonstandard_constant,
+                                object_pairs_hook=_reject_duplicate_keys,
+                            )
+                        except (json.JSONDecodeError, ValueError) as exc:
+                            raise ValueError(
+                                f"invalid memory record at line {line_number}"
+                            ) from exc
+                        if not isinstance(record, dict) or not {
+                            "timestamp", "event_type", "payload"
+                        }.issubset(record):
+                            raise ValueError(
+                                f"invalid memory record at line {line_number}"
+                            )
+                        timestamp = record["timestamp"]
+                        event_type = record["event_type"]
+                        payload = record["payload"]
+                        if not isinstance(timestamp, str):
+                            raise ValueError(
+                                f"invalid memory timestamp at line {line_number}"
+                            )
+                        try:
+                            parsed_timestamp = datetime.fromisoformat(timestamp)
+                        except ValueError as exc:
+                            raise ValueError(
+                                f"invalid memory timestamp at line {line_number}"
+                            ) from exc
+                        if (
+                            parsed_timestamp.tzinfo is None
+                            or parsed_timestamp.utcoffset() is None
+                        ):
+                            raise ValueError(
+                                f"invalid memory timestamp at line {line_number}: timezone required"
+                            )
+                        if not isinstance(event_type, str) or not event_type.strip():
+                            raise ValueError(
+                                f"invalid memory event_type at line {line_number}"
+                            )
+                        if not isinstance(payload, dict):
+                            raise ValueError(
+                                f"invalid memory payload at line {line_number}"
+                            )
+                        records.append(record)
+            except UnicodeDecodeError as exc:
+                raise ValueError("memory file contains invalid UTF-8") from exc
+            return tuple(records)
