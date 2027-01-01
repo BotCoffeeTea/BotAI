@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from collections.abc import Iterator
 
 
 @contextmanager
@@ -26,7 +26,7 @@ def interprocess_lock(path: str | Path) -> Iterator[None]:
 
             stream.seek(0, os.SEEK_END)
             if stream.tell() == 0:
-                stream.write(b"\0")
+                stream.write(b"\\0")
                 stream.flush()
             while True:
                 try:
