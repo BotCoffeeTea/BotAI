@@ -1,4 +1,4 @@
-"""Regression tests for malformed and invalid state-store data."""
+""""Regression tests for malformed and invalid state-store data."""
 
 import pytest
 
