@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, TypeVar
 
 from botai.path_locks import lock_for_path
@@ -89,7 +90,7 @@ class StateStore:
                 Path(temporary_name).unlink(missing_ok=True)
                 raise
 
-    def update(self, mutate: Any) -> T:
+    def update(self, mutate: Callable[[dict[str, Any]], T]) -> T:
         """Atomically load, mutate, and persist state within this process."""
         if not callable(mutate):
             raise ValueError("mutate must be callable")
