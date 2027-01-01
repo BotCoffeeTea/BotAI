@@ -1,6 +1,8 @@
 """Regression tests for scheduler concurrency limits."""
 
 from pathlib import Path
+from threading import Barrier, Lock
+from time import sleep
 
 import pytest
 
@@ -39,3 +41,36 @@ def test_scheduler_from_policy_rejects_boolean_worker_limit() -> None:
     policy["execution"]["max_parallel_tasks"] = True
     with pytest.raises(ValueError, match="max_parallel_tasks"):
         Scheduler.from_policy(policy)
+
+
+def test_scheduler_map_preserves_input_order_for_iterable() -> None:
+    with Scheduler(max_workers=2) as scheduler:
+        results = scheduler.map(lambda value: value * 2, (value for value in range(6)))
+
+    assert results == [0, 2, 4, 6, 8, 10]
+
+
+def test_scheduler_map_never_exceeds_worker_limit() -> None:
+    worker_count = 2
+    first_workers = Barrier(worker_count)
+    guard = Lock()
+    active = 0
+    maximum_active = 0
+
+    def run(value: int) -> int:
+        nonlocal active, maximum_active
+        with guard:
+            active += 1
+            maximum_active = max(maximum_active, active)
+        if value < worker_count:
+            first_workers.wait(timeout=5)
+        sleep(0.01)
+        with guard:
+            active -= 1
+        return value
+
+    with Scheduler(max_workers=worker_count) as scheduler:
+        results = scheduler.map(run, range(8))
+
+    assert results == list(range(8))
+    assert maximum_active == worker_count
