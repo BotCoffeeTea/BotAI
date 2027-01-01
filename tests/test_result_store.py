@@ -1,6 +1,8 @@
 """Tests for explicit task-agent result persistence."""
 
+import gc
 import json
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -312,3 +314,14 @@ def test_concurrent_reads_and_appends_preserve_valid_result_records(tmp_path) ->
     assert {record["result"]["step_id"] for record in records[1:]} == {
         f"step-{index}" for index in range(64)
     }
+
+
+def test_result_store_releases_unused_path_lock(tmp_path) -> None:
+    path = tmp_path / "temporary-results.jsonl"
+    store = TaskAgentResultStore(path)
+    lock_ref = weakref.ref(store._lock)
+
+    del store
+    gc.collect()
+
+    assert lock_ref() is None
