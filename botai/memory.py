@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -72,6 +73,7 @@ class PersistentMemory:
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(encoded + "\n")
                 stream.flush()
+                os.fsync(stream.fileno())
         return record
 
     def read_all(self) -> tuple[dict[str, Any], ...]:
