@@ -1,6 +1,8 @@
 """Tests for persistent event memory and evolution evaluation."""
 
+import gc
 import json
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -310,3 +312,14 @@ def test_memory_concurrent_reads_and_appends_remain_valid(tmp_path) -> None:
             future.result()
 
     assert len(memory.read_all()) == 65
+
+
+def test_memory_releases_unused_path_lock(tmp_path) -> None:
+    path = tmp_path / "temporary-events.jsonl"
+    memory = PersistentMemory(path)
+    lock_ref = weakref.ref(memory._lock)
+
+    del memory
+    gc.collect()
+
+    assert lock_ref() is None
