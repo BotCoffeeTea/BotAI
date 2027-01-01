@@ -17,6 +17,26 @@ class TaskStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class TaskAgentResult:
+    """Validated, reviewable output from one task-step agent inference."""
+
+    task_id: str
+    role_id: str
+    step_id: str
+    response: str
+    generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+
+    def __post_init__(self) -> None:
+        for name in ("task_id", "role_id", "step_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        if not isinstance(self.response, str) or not self.response.strip():
+            raise ValueError("response must be a non-empty string")
+        _validate_aware_timestamp(self.generated_at, "result generated_at")
+
+
+@dataclass(frozen=True, slots=True)
 class Task:
     id: str
     title: str
