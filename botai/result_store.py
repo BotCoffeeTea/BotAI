@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from botai.interprocess_lock import interprocess_lock
 from botai.models import TaskAgentResult
 from botai.path_locks import lock_for_path
 
@@ -90,39 +91,53 @@ class TaskAgentResultStore:
         limit: int | None = None,
         record_id: str | None = None,
     ) -> tuple[dict[str, Any], ...]:
-        """Read validated records, optionally filtering and retaining the newest limit."""
+        """Read validated records under process-local and OS-level locks."""
+        with self._lock, interprocess_lock(self.path):
+            return self._list_unlocked(
+                task_id=task_id, role_id=role_id, step_id=step_id,
+                limit=limit, record_id=record_id,
+            )
+
+    def _list_unlocked(
+        self,
+        task_id: str | None = None,
+        role_id: str | None = None,
+        step_id: str | None = None,
+        limit: int | None = None,
+        record_id: str | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """Read and validate the complete history while the caller holds locks."""
         if limit is not None and (type(limit) is not int or limit < 1):
             raise ValueError("limit must be a positive integer or None")
-        with self._lock:
-            if not self.path.exists():
-                return ()
-            records: list[dict[str, Any]] | deque[dict[str, Any]]
-            records = [] if limit is None else deque(maxlen=limit)
-            try:
-                with self.path.open("r", encoding="utf-8") as stream:
-                    for line_number, line in enumerate(stream, start=1):
-                        try:
-                            raw = json.loads(
-                                line,
-                                parse_constant=_reject_constant,
-                                object_pairs_hook=_reject_duplicate_keys,
-                            )
-                            record = self._validate_record(raw)
-                        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-                            raise ValueError(
-                                f"invalid task-agent result record at line {line_number}"
-                            ) from exc
-                        result = record["result"]
-                        if (
-                            (record_id is None or record["record_id"] == record_id)
-                            and (task_id is None or result["task_id"] == task_id)
-                            and (role_id is None or result["role_id"] == role_id)
-                            and (step_id is None or result["step_id"] == step_id)
-                        ):
-                            records.append(record)
-            except UnicodeDecodeError as exc:
-                raise ValueError("result store contains invalid UTF-8") from exc
-            return tuple(records)
+        if not self.path.exists():
+            return ()
+        records: list[dict[str, Any]] | deque[dict[str, Any]]
+        records = [] if limit is None else deque(maxlen=limit)
+        try:
+            with self.path.open("r", encoding="utf-8") as stream:
+                for line_number, line in enumerate(stream, start=1):
+                    try:
+                        raw = json.loads(
+                            line,
+                            parse_constant=_reject_constant,
+                            object_pairs_hook=_reject_duplicate_keys,
+                        )
+                        record = self._validate_record(raw)
+                    except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+                        raise ValueError(
+                            f"invalid task-agent result record at line {line_number}"
+                        ) from exc
+                    result = record["result"]
+                    if (
+                        (record_id is None or record["record_id"] == record_id)
+                        and (task_id is None or result["task_id"] == task_id)
+                        and (role_id is None or result["role_id"] == role_id)
+                        and (step_id is None or result["step_id"] == step_id)
+                    ):
+                        records.append(record)
+        except UnicodeDecodeError as exc:
+            raise ValueError("result store contains invalid UTF-8") from exc
+        return tuple(records)
 
     def list_metadata(
         self,
@@ -156,8 +171,8 @@ class TaskAgentResultStore:
     def append(
         self, result: TaskAgentResult, *, idempotency_key: str | None = None
     ) -> dict[str, Any]:
-        """Append safely against concurrent writers in this Python process."""
-        with self._lock:
+        """Append safely against concurrent writers across cooperating processes."""
+        with self._lock, interprocess_lock(self.path):
             return self._append_locked(result, idempotency_key=idempotency_key)
 
     def _append_locked(
@@ -173,7 +188,7 @@ class TaskAgentResultStore:
 
         result_data = result.to_dict()
         if idempotency_key is not None:
-            for existing in self.list():
+            for existing in self._list_unlocked():
                 if existing["idempotency_key"] == idempotency_key:
                     if existing["result"] != result_data:
                         raise ResultStoreConflictError(
