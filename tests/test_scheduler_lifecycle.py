@@ -1,7 +1,6 @@
 """Scheduler lifecycle and global concurrency regression tests."""
 
 from threading import Event, Lock
-from time import sleep
 
 import pytest
 
