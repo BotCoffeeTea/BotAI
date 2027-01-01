@@ -1,4 +1,4 @@
-""""Crash-safe JSON state persistence for small orchestration records."""
+"""Crash-safe JSON state persistence for small orchestration records."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ class StateStore:
         prefix = f".{self.path.name}."
         with os.scandir(self.path.parent) as entries:
             for entry in entries:
-                if re.fullmatch(re.escape(prefix) + r"[^./\\\\]+\\.tmp", entry.name) is None:
+                if re.fullmatch(re.escape(prefix) + r"[^./\\]+\.tmp", entry.name) is None:
                     continue
                 try:
                     if stat.S_ISREG(entry.stat(follow_symlinks=False).st_mode):
@@ -105,7 +105,7 @@ class StateStore:
                     sort_keys=True,
                     allow_nan=False,
                 )
-                stream.write("\\n")
+                stream.write("\n")
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary_name, self.path)
