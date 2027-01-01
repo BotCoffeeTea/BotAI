@@ -92,3 +92,16 @@ def test_process_crash_before_replace_preserves_state_and_releases_lock(tmp_path
         if worker.is_alive():
             worker.kill()
             worker.join(timeout=5)
+
+
+def test_cleanup_does_not_remove_temp_files_for_similarly_named_state(
+    tmp_path,
+) -> None:
+    path = tmp_path / "state.json"
+    similarly_named_temp = tmp_path / ".state.json.backup.random.tmp"
+    similarly_named_temp.write_text("keep", encoding="utf-8")
+
+    StateStore(path).save({"revision": 1})
+
+    assert similarly_named_temp.read_text(encoding="utf-8") == "keep"
+    assert StateStore(path).load() == {"revision": 1}

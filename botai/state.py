@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import tempfile
 from collections.abc import Callable
@@ -74,7 +75,7 @@ class StateStore:
         prefix = f".{self.path.name}."
         with os.scandir(self.path.parent) as entries:
             for entry in entries:
-                if not entry.name.startswith(prefix) or not entry.name.endswith(".tmp"):
+                if re.fullmatch(re.escape(prefix) + r"[^./\\]+\.tmp", entry.name) is None:
                     continue
                 try:
                     if stat.S_ISREG(entry.stat(follow_symlinks=False).st_mode):
