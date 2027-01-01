@@ -23,7 +23,9 @@ def make_registry(*, enabled: bool = True) -> AgentRegistry:
 
 def test_runtime_invokes_enabled_role_with_role_context():
     captured = []
-    runtime = AgentRuntime(make_registry(), lambda prompt: captured.append(prompt) or "Plan ready")
+    runtime = AgentRuntime(
+        make_registry(), lambda prompt: captured.append(prompt) or "Plan ready"
+    )
 
     assert runtime.run("planner", "Design a safe implementation") == "Plan ready"
     assert len(captured) == 1
