@@ -1,4 +1,4 @@
-"""Bounded task scheduler primitives."""
+""""Bounded task scheduler primitives."""
 
 from __future__ import annotations
 
@@ -34,14 +34,6 @@ class Scheduler:
         validate_budget_policy(policy)
         return cls(max_workers=policy["execution"]["max_parallel_tasks"])
 
-    def _get_executor(self) -> ThreadPoolExecutor:
-        with self._lock:
-            if self._closed:
-                raise RuntimeError("scheduler is closed")
-            if self._executor is None:
-                self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
-            return self._executor
-
     def map(self, function: Callable[[T], R], items: Iterable[T]) -> list[R]:
         """Map in input order while bounding queued and running submissions."""
         iterator = iter(items)
@@ -66,9 +58,13 @@ class Scheduler:
         return results
 
     def submit(self, function: Callable[..., R], *args: object, **kwargs: object) -> Future[R]:
-        """Submit work to the scheduler's shared executor."""
-        executor = self._get_executor()
-        return executor.submit(function, *args, **kwargs)
+        """Submit atomically with respect to close, preventing shutdown races."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("scheduler is closed")
+            if self._executor is None:
+                self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
+            return self._executor.submit(function, *args, **kwargs)
 
     def close(self) -> None:
         """Stop accepting work and wait for submitted work to finish."""
