@@ -147,3 +147,64 @@ def test_cli_reports_invalid_utf8_instead_of_returning_partial_results(
         main()
 
     assert error.value.code == 2
+
+
+def test_cli_combines_result_filters_with_and_semantics(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    selected = store.append(
+        TaskAgentResult("task-1", "engineer", "step-1", "selected")
+    )
+    store.append(TaskAgentResult("task-1", "auditor", "step-1", "wrong role"))
+    store.append(TaskAgentResult("task-1", "engineer", "step-2", "wrong step"))
+    store.append(TaskAgentResult("task-2", "engineer", "step-1", "wrong task"))
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "botai",
+            "--result-file",
+            str(path),
+            "--result-task-id",
+            "task-1",
+            "--result-role-id",
+            "engineer",
+            "--result-step-id",
+            "step-1",
+        ],
+    )
+
+    assert main() == 0
+    records = json.loads(capsys.readouterr().out)
+    assert [record["record_id"] for record in records] == [selected["record_id"]]
+
+
+def test_cli_result_limit_returns_newest_matching_metadata(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    for index in range(4):
+        store.append(
+            TaskAgentResult("task-1", "engineer", f"step-{index}", f"private-{index}")
+        )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "botai",
+            "--list-agent-results",
+            "--result-file",
+            str(path),
+            "--result-limit",
+            "2",
+        ],
+    )
+
+    assert main() == 0
+    output = capsys.readouterr().out
+    records = json.loads(output)
+    assert [record["step_id"] for record in records] == ["step-2", "step-3"]
+    assert "private-" not in output
