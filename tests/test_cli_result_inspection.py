@@ -7,7 +7,9 @@ from botai.models import TaskAgentResult
 from botai.result_store import TaskAgentResultStore
 
 
-def test_cli_lists_safe_result_metadata_without_response_text(tmp_path, monkeypatch, capsys) -> None:
+def test_cli_lists_safe_result_metadata_without_response_text(
+    tmp_path, monkeypatch, capsys
+) -> None:
     path = tmp_path / "results.jsonl"
     store = TaskAgentResultStore(path)
     store.append(
@@ -18,7 +20,14 @@ def test_cli_lists_safe_result_metadata_without_response_text(tmp_path, monkeypa
 
     monkeypatch.setattr(
         "sys.argv",
-        ["botai", "--list-agent-results", "--result-file", str(path), "--result-task-id", "task-1"],
+        [
+            "botai",
+            "--list-agent-results",
+            "--result-file",
+            str(path),
+            "--result-task-id",
+            "task-1",
+        ],
     )
 
     assert main() == 0
@@ -34,7 +43,9 @@ def test_cli_lists_safe_result_metadata_without_response_text(tmp_path, monkeypa
     assert "private generated response" not in output
 
 
-def test_cli_result_filters_can_be_used_without_list_flag(tmp_path, monkeypatch, capsys) -> None:
+def test_cli_result_filters_can_be_used_without_list_flag(
+    tmp_path, monkeypatch, capsys
+) -> None:
     path = tmp_path / "results.jsonl"
     store = TaskAgentResultStore(path)
     store.append(TaskAgentResult("task-1", "engineer", "step-1", "Review."))
