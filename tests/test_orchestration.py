@@ -322,3 +322,49 @@ def test_orchestrator_persists_successful_steps_when_parallel_peer_fails(
     assert record["task"]["status"] == TaskStatus.FAILED.value
     assert record["execution"]["completed_steps"] == ["success"]
     assert record["execution"]["failed_step"] == "failure"
+
+def test_concurrent_task_execution_preserves_each_tasks_checkpoints(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    state_path = tmp_path / "shared-execution-state.json"
+    setup = Orchestrator(AgentRegistry(), StateStore(state_path))
+    for task_id in ("concurrent-a", "concurrent-b"):
+        setup.enqueue(
+            Task(task_id, task_id),
+            ExecutionPlan(
+                task_id,
+                (PlanStep("step-1", "First step"), PlanStep("step-2", "Second step")),
+            ),
+        )
+
+    start_handlers = Barrier(2)
+    orchestrators = [
+        Orchestrator(AgentRegistry(), StateStore(state_path)),
+        Orchestrator(AgentRegistry(), StateStore(state_path)),
+    ]
+
+    def run(orchestrator: Orchestrator, task_id: str) -> None:
+        def execute(step: PlanStep) -> None:
+            if step.id == "step-1":
+                start_handlers.wait(timeout=3)
+
+        orchestrator.execute_task(task_id, execute)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(run, orchestrator, task_id)
+            for orchestrator, task_id in zip(
+                orchestrators, ("concurrent-a", "concurrent-b"), strict=True
+            )
+        ]
+        for future in futures:
+            future.result(timeout=5)
+
+    final_state = StateStore(state_path).load()
+    for task_id in ("concurrent-a", "concurrent-b"):
+        record = final_state["tasks"][task_id]
+        assert record["task"]["status"] == TaskStatus.COMPLETED.value
+        assert record["execution"]["completed_steps"] == ["step-1", "step-2"]
+        assert record["execution"]["attempts"] == 1
+
