@@ -37,6 +37,22 @@ class EvolutionDecision:
     improvement: float
     reasons: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        if type(self.recommended) is not bool:
+            raise ValueError("recommended must be a boolean")
+        if (
+            isinstance(self.improvement, bool)
+            or not isinstance(self.improvement, (int, float))
+            or not math.isfinite(self.improvement)
+        ):
+            raise ValueError("improvement must be a finite number")
+        if (
+            not isinstance(self.reasons, tuple)
+            or not self.reasons
+            or any(not isinstance(reason, str) or not reason.strip() for reason in self.reasons)
+        ):
+            raise ValueError("reasons must be a non-empty tuple of non-empty strings")
+
 
 class EvolutionEvaluator:
     """Compare candidate metrics with a baseline; never deploy or mutate config."""

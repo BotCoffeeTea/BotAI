@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from botai.evolution import Direction, EvolutionEvaluator, Metric
+from botai.evolution import Direction, EvolutionDecision, EvolutionEvaluator, Metric
 from botai.memory import PersistentMemory
 
 
@@ -241,3 +241,30 @@ def test_evolution_rejects_overflowed_improvement(baseline, candidate, direction
             Metric("quality", candidate, direction),
             checks_passed=True,
         )
+
+
+@pytest.mark.parametrize("recommended", [0, 1, None, "yes"])
+def test_evolution_decision_requires_boolean_recommendation(recommended) -> None:
+    with pytest.raises(ValueError, match="recommended"):
+        EvolutionDecision(recommended, 0.1, ("candidate improved",))
+
+
+@pytest.mark.parametrize("improvement", [True, "0.1", float("nan"), float("inf"), -float("inf")])
+def test_evolution_decision_requires_finite_numeric_improvement(improvement) -> None:
+    with pytest.raises(ValueError, match="improvement"):
+        EvolutionDecision(True, improvement, ("candidate improved",))
+
+
+@pytest.mark.parametrize(
+    "reasons",
+    [None, [], (), ("",), ("valid", "  "), (1,)],
+)
+def test_evolution_decision_requires_non_empty_reason_strings(reasons) -> None:
+    with pytest.raises(ValueError, match="reasons"):
+        EvolutionDecision(True, 0.1, reasons)
+
+
+def test_evolution_decision_accepts_valid_record() -> None:
+    decision = EvolutionDecision(False, 0.0, ("validation did not pass",))
+    assert decision.recommended is False
+    assert decision.improvement == 0.0
