@@ -26,10 +26,11 @@ does not execute, resume, retry, or mutate tasks.
 
 ## Read-only task-agent result inspection
 
-The CLI lists stored result metadata and filters by task, role, or step:
+The CLI lists stored result metadata and filters by record, task, role, or step:
 
 ```bash
 python -m botai --list-agent-results --result-file .botai/results.jsonl
+python -m botai --result-id RECORD_UUID
 python -m botai --list-agent-results --result-task-id TASK_ID --result-limit 25
 python -m botai --result-role-id ROLE_ID --result-step-id STEP_ID
 ```
