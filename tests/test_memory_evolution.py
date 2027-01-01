@@ -174,3 +174,48 @@ def test_memory_rejects_non_string_object_keys_without_writing(tmp_path, payload
         memory.append("task.completed", payload)
 
     assert not path.exists()
+
+
+@pytest.mark.parametrize("name", [None, 1, "", "   "])
+def test_metric_rejects_invalid_names(name) -> None:
+    with pytest.raises(ValueError, match="metric name"):
+        Metric(name, 1.0)
+
+
+@pytest.mark.parametrize("value", [True, False, "1", float("nan"), float("inf"), -float("inf")])
+def test_metric_rejects_non_finite_or_non_numeric_values(value) -> None:
+    with pytest.raises(ValueError, match="finite number"):
+        Metric("quality", value)
+
+
+@pytest.mark.parametrize("direction", ["higher", None, 1])
+def test_metric_rejects_invalid_direction(direction) -> None:
+    with pytest.raises(ValueError, match="Direction"):
+        Metric("quality", 1.0, direction)
+
+
+@pytest.mark.parametrize("minimum", [True, -1, float("nan"), float("inf"), "0.1"])
+def test_evolution_rejects_invalid_improvement_threshold(minimum) -> None:
+    with pytest.raises(ValueError, match="finite non-negative"):
+        EvolutionEvaluator().evaluate(
+            Metric("quality", 1.0),
+            Metric("quality", 2.0),
+            checks_passed=True,
+            minimum_improvement=minimum,
+        )
+
+
+@pytest.mark.parametrize("checks_passed", [0, 1, None, "yes"])
+def test_evolution_requires_boolean_validation_result(checks_passed) -> None:
+    with pytest.raises(ValueError, match="checks_passed"):
+        EvolutionEvaluator().evaluate(
+            Metric("quality", 1.0),
+            Metric("quality", 2.0),
+            checks_passed=checks_passed,
+        )
+
+
+@pytest.mark.parametrize("baseline,candidate", [(None, Metric("quality", 2.0)), (Metric("quality", 1.0), None)])
+def test_evolution_rejects_non_metric_inputs(baseline, candidate) -> None:
+    with pytest.raises(ValueError, match="Metric instances"):
+        EvolutionEvaluator().evaluate(baseline, candidate, checks_passed=True)
