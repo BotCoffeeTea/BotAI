@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from botai.interprocess_lock import interprocess_lock
 from botai.path_locks import lock_for_path
 
 
@@ -69,7 +70,7 @@ class PersistentMemory:
         except (TypeError, ValueError) as exc:
             raise ValueError("memory payload must contain valid JSON values") from exc
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._lock:
+        with self._lock, interprocess_lock(self.path):
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(encoded + "\n")
                 stream.flush()
@@ -77,7 +78,7 @@ class PersistentMemory:
         return record
 
     def read_all(self) -> tuple[dict[str, Any], ...]:
-        with self._lock:
+        with self._lock, interprocess_lock(self.path):
             if not self.path.exists():
                 return ()
             records: list[dict[str, Any]] = []
