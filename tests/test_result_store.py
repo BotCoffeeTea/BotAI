@@ -2,6 +2,7 @@
 
 import gc
 import json
+import os
 import weakref
 from concurrent.futures import ThreadPoolExecutor
 
@@ -224,6 +225,7 @@ def test_list_metadata_limit_keeps_newest_matching_records(tmp_path) -> None:
     assert [item["step_id"] for item in metadata] == ["step-2", "step-3"]
     assert all("response" not in item for item in metadata)
 
+
 def test_read_rejects_corruption_after_valid_record_without_returning_partial_data(
     tmp_path,
 ) -> None:
@@ -231,12 +233,13 @@ def test_read_rejects_corruption_after_valid_record_without_returning_partial_da
     store = TaskAgentResultStore(path)
     store.append(make_result("valid record"))
     with path.open("a", encoding="utf-8") as stream:
-        stream.write('{"schema_version":2}\\n')
+        stream.write('{"schema_version":2}\n')
 
     with pytest.raises(ValueError, match="line 2"):
         store.list()
     with pytest.raises(ValueError, match="line 2"):
         store.list_metadata()
+
 
 def test_rejects_duplicate_keys_inside_nested_result(tmp_path) -> None:
     path = tmp_path / "results.jsonl"
@@ -248,11 +251,10 @@ def test_rejects_duplicate_keys_inside_nested_result(tmp_path) -> None:
         '"task_id": "task-1", "task_id": "shadowed"',
         1,
     )
-    path.write_text(encoded + "\\n", encoding="utf-8")
+    path.write_text(encoded + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError, match="line 1"):
         store.list()
-
 
 
 def test_concurrent_idempotent_appends_from_separate_store_instances(tmp_path) -> None:
@@ -325,3 +327,20 @@ def test_result_store_releases_unused_path_lock(tmp_path) -> None:
     gc.collect()
 
     assert lock_ref() is None
+
+
+@pytest.mark.skipif(
+    os.name == "nt", reason="symlink creation may require Windows privileges"
+)
+def test_append_through_symlink_uses_and_preserves_target(tmp_path) -> None:
+    target = tmp_path / "results.jsonl"
+    alias = tmp_path / "results-alias.jsonl"
+    target.write_text("", encoding="utf-8")
+    alias.symlink_to(target)
+
+    store = TaskAgentResultStore(alias)
+    saved = store.append(make_result("symlink target"))
+
+    assert alias.is_symlink()
+    assert target.read_text(encoding="utf-8").count('"record_id"') == 1
+    assert TaskAgentResultStore(alias).list() == (saved,)

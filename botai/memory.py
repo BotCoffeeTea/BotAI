@@ -49,7 +49,7 @@ class PersistentMemory:
     """Store structured events locally; callers must exclude secrets and personal data."""
 
     def __init__(self, path: str | Path) -> None:
-        self.path = Path(path)
+        self.path = Path(path).resolve()
         self._lock = lock_for_path(self.path)
 
     def append(self, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
