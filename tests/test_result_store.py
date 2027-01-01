@@ -285,3 +285,30 @@ def test_concurrent_appends_preserve_all_jsonl_records(tmp_path) -> None:
     assert {record["result"]["step_id"] for record in records} == {
         f"step-{index}" for index in range(32)
     }
+
+
+def test_concurrent_reads_and_appends_preserve_valid_result_records(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+    initial = TaskAgentResultStore(path)
+    initial.append(make_result("initial"))
+
+    def append_result(index: int) -> None:
+        TaskAgentResultStore(path).append(
+            TaskAgentResult("task-1", "engineer", f"step-{index}", f"response-{index}")
+        )
+
+    def read_results(_: int) -> None:
+        records = TaskAgentResultStore(path).list()
+        assert all(record["result"]["task_id"] == "task-1" for record in records)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        writers = [executor.submit(append_result, index) for index in range(64)]
+        readers = [executor.submit(read_results, index) for index in range(64)]
+        for future in writers + readers:
+            future.result()
+
+    records = TaskAgentResultStore(path).list()
+    assert len(records) == 65
+    assert {record["result"]["step_id"] for record in records[1:]} == {
+        f"step-{index}" for index in range(64)
+    }
