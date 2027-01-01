@@ -20,7 +20,7 @@ This is a framework foundation, not yet a complete autonomous AI runtime. It doe
 
 ## Repository layout
 
-- `botai/`: orchestration, state, workspace, quality, release, memory, and evolution primitives.
+- `botai/`: orchestration, guarded single-agent runtime, state, workspace, quality, release, memory, and evolution primitives.
 - `agents/`: specialist role catalogue.
 - `config/`: system configuration.
 - `policies/`: budget, permission, and quality-gate policies.
