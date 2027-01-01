@@ -19,7 +19,7 @@ def test_windows_locking_propagates_non_contention_errors(tmp_path, monkeypatch)
         locking=fail_locking,
     )
     monkeypatch.setitem(sys.modules, "msvcrt", fake_msvcrt)
-    monkeypatch.setattr(lock_module.os, "name", "nt")
+    monkeypatch.setattr(lock_module, "os", SimpleNamespace(name="nt"))
 
     with pytest.raises(OSError, match="invalid lock operation"):
         with lock_module.interprocess_lock(tmp_path / "state.json"):
