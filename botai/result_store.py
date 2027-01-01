@@ -86,6 +86,7 @@ class TaskAgentResultStore:
         role_id: str | None = None,
         step_id: str | None = None,
         limit: int | None = None,
+        record_id: str | None = None,
     ) -> tuple[dict[str, Any], ...]:
         """Read validated records, optionally filtering and retaining the newest limit."""
         if limit is not None and (type(limit) is not int or limit < 1):
@@ -110,7 +111,8 @@ class TaskAgentResultStore:
                         ) from exc
                     result = record["result"]
                     if (
-                        (task_id is None or result["task_id"] == task_id)
+                        (record_id is None or record["record_id"] == record_id)
+                        and (task_id is None or result["task_id"] == task_id)
                         and (role_id is None or result["role_id"] == role_id)
                         and (step_id is None or result["step_id"] == step_id)
                     ):
