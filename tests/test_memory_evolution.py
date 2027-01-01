@@ -194,7 +194,9 @@ def test_metric_rejects_invalid_direction(direction) -> None:
         Metric("quality", 1.0, direction)
 
 
-@pytest.mark.parametrize("minimum", [True, -1, float("nan"), float("inf"), "0.1"])
+@pytest.mark.parametrize(
+    "minimum", [True, -1, float("nan"), float("inf"), -float("inf"), "0.1"]
+)
 def test_evolution_rejects_invalid_improvement_threshold(minimum) -> None:
     with pytest.raises(ValueError, match="finite non-negative"):
         EvolutionEvaluator().evaluate(
