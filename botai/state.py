@@ -23,6 +23,18 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _fsync_directory(directory: Path) -> None:
+    """Persist directory-entry changes after an atomic replace on POSIX."""
+    if os.name != "posix":
+        return
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    descriptor = os.open(directory, flags)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 class StateStore:
     """Persist a JSON object and reject malformed state with clear errors."""
 
@@ -66,6 +78,7 @@ class StateStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary_name, self.path)
+            _fsync_directory(self.path.parent)
         except BaseException:
             Path(temporary_name).unlink(missing_ok=True)
             raise
