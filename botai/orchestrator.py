@@ -139,6 +139,51 @@ class Orchestrator:
         """Run one enabled specialist role through the guarded provider path."""
         return self.agent_runtime.run(role_id, task_prompt)
 
+    def run_task_agent(self, task_id: str, role_id: str, step_id: str) -> str:
+        """Request a role-scoped recommendation for one step in an enqueued task.
+
+        This method performs inference only. It does not execute the step, apply
+        code changes, or mark the step complete; callers must review and handle
+        the returned text under their own permission and quality gates.
+        """
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        if not isinstance(role_id, str) or not role_id.strip():
+            raise ValueError("role_id must be a non-empty string")
+        if not isinstance(step_id, str) or not step_id.strip():
+            raise ValueError("step_id must be a non-empty string")
+
+        record = self.get_task_record(task_id)
+        task = record["task"]
+        assigned_roles = task.get("agent_ids", [])
+        if not isinstance(assigned_roles, list) or not all(
+            isinstance(item, str) for item in assigned_roles
+        ):
+            raise ValueError("stored task agent_ids must be a list of strings")
+        if role_id not in assigned_roles:
+            raise ValueError(f"agent role is not assigned to task: {role_id}")
+
+        selected_step = next(
+            (
+                item
+                for item in record["plan"]["steps"]
+                if item["id"] == step_id
+            ),
+            None,
+        )
+        if selected_step is None:
+            raise KeyError(f"unknown step for task {task_id}: {step_id}")
+
+        prompt = (
+            f"Task title: {task['title']}\\n"
+            f"Task description: {task['description']}\\n"
+            f"Step ID: {selected_step['id']}\\n"
+            f"Step description: {selected_step['description']}\\n"
+            "Provide a recommendation and verification criteria for this step. "
+            "Do not claim to have executed it or changed any files."
+        )
+        return self.run_agent(role_id, prompt)
+
     def execute_task(
         self,
         task_id: str,
