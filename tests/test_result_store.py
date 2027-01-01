@@ -206,3 +206,17 @@ def test_list_metadata_limit_keeps_newest_matching_records(tmp_path) -> None:
 
     assert [item["step_id"] for item in metadata] == ["step-2", "step-3"]
     assert all("response" not in item for item in metadata)
+
+def test_read_rejects_corruption_after_valid_record_without_returning_partial_data(
+    tmp_path,
+) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    store.append(make_result("valid record"))
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write('{"schema_version":2}\\n')
+
+    with pytest.raises(ValueError, match="line 2"):
+        store.list()
+    with pytest.raises(ValueError, match="line 2"):
+        store.list_metadata()
