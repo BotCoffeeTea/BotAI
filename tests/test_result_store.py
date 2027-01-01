@@ -1,0 +1,106 @@
+"""Tests for explicit task-agent result persistence."""
+
+import json
+
+import pytest
+
+from botai.models import TaskAgentResult
+from botai.result_store import ResultStoreConflictError, TaskAgentResultStore
+
+
+def make_result(response: str = "Review passed.") -> TaskAgentResult:
+    return TaskAgentResult(
+        "task-1", "engineer", "step-1", response, "2027-01-01T00:00:00+00:00"
+    )
+
+
+def test_append_and_read_round_trip(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    saved = store.append(make_result(), idempotency_key="attempt-1")
+
+    assert store.list() == (saved,)
+    assert saved["result"] == make_result().to_dict()
+    assert saved["schema_version"] == 1
+
+
+def test_missing_store_is_empty(tmp_path) -> None:
+    assert TaskAgentResultStore(tmp_path / "missing.jsonl").list() == ()
+
+
+def test_rejects_non_result_and_blank_key(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    with pytest.raises(ValueError, match="TaskAgentResult"):
+        store.append({"task_id": "task-1"})  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="idempotency_key"):
+        store.append(make_result(), idempotency_key=" ")
+
+
+def test_idempotent_retry_returns_existing_record(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    first = store.append(make_result(), idempotency_key="same-request")
+    second = store.append(make_result(), idempotency_key="same-request")
+
+    assert second == first
+    assert len(store.list()) == 1
+
+
+def test_idempotency_key_conflict_is_rejected(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    store.append(make_result(), idempotency_key="same-request")
+
+    with pytest.raises(ResultStoreConflictError, match="different result"):
+        store.append(make_result("Different response."), idempotency_key="same-request")
+
+
+def test_filters_by_task_role_and_step(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    store.append(make_result())
+    store.append(
+        TaskAgentResult("task-2", "auditor", "step-2", "Independent review.")
+    )
+
+    assert len(store.list(task_id="task-1")) == 1
+    assert len(store.list(role_id="auditor")) == 1
+    assert len(store.list(step_id="missing")) == 0
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"schema_version":1,"schema_version":1}',
+        '{"schema_version":2}',
+        '{"schema_version":1,"record_id":"bad","idempotency_key":null,'
+        '"stored_at":"2027-01-01T00:00:00+00:00","result":{}}',
+        '{"schema_version":1,"record_id":"00000000-0000-0000-0000-000000000000",'
+        '"idempotency_key":null,"stored_at":"2027-01-01T00:00:00",'
+        '"result":{"task_id":"task-1","role_id":"engineer","step_id":"step-1",'
+        '"response":"ok","generated_at":"2027-01-01T00:00:00+00:00"}}',
+    ],
+)
+def test_rejects_invalid_records(tmp_path, content: str) -> None:
+    path = tmp_path / "results.jsonl"
+    path.write_text(content + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="line 1"):
+        TaskAgentResultStore(path).list()
+
+
+def test_rejects_invalid_utf8(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+    path.write_bytes(b"\xff\n")
+
+    with pytest.raises(ValueError, match="UTF-8"):
+        TaskAgentResultStore(path).list()
+
+
+def test_record_schema_contract(tmp_path) -> None:
+    schema_path = __import__("pathlib").Path(__file__).parents[1] / "schemas" / (
+        "task-agent-result-record.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == {
+        "schema_version", "record_id", "idempotency_key", "stored_at", "result"
+    }
+    assert schema["properties"]["schema_version"]["const"] == 1

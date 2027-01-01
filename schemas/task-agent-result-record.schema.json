@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botai.dev/schemas/task-agent-result-record.schema.json",
+  "title": "BotAI Stored Task-Agent Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "record_id", "idempotency_key", "stored_at", "result"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "record_id": {"type": "string", "format": "uuid"},
+    "idempotency_key": {"type": ["string", "null"], "minLength": 1},
+    "stored_at": {"type": "string", "format": "date-time"},
+    "result": {"$ref": "task-agent-result.schema.json"}
+  }
+}
