@@ -32,7 +32,7 @@ jobs:
       - name: Build and verify distribution metadata
         run: |
           python -m pip wheel --disable-pip-version-check --no-deps . --wheel-dir "$RUNNER_TEMP/botai-wheel"
-          python -c 'import glob, zipfile; wheels = glob.glob("$RUNNER_TEMP/botai-wheel/*.whl"); assert len(wheels) == 1, wheels; archive = zipfile.ZipFile(wheels[0]); names = archive.namelist(); assert "botai-3.0.0.dist-info/licenses/LICENSE" in names; metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA")); metadata = archive.read(metadata_name).decode(); assert "License-Expression: MIT" in metadata'
+          python -c 'import glob, os, zipfile; wheels = glob.glob(os.path.join(os.environ["RUNNER_TEMP"], "botai-wheel", "*.whl")); assert len(wheels) == 1, wheels; archive = zipfile.ZipFile(wheels[0]); names = archive.namelist(); assert "botai-3.0.0.dist-info/licenses/LICENSE" in names; metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA")); metadata = archive.read(metadata_name).decode(); assert "License-Expression: MIT" in metadata'
       - name: Lint
         run: ruff check .
       - name: Validate policy
