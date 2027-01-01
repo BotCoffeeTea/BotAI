@@ -67,6 +67,9 @@ class EvolutionEvaluator:
 
         delta = candidate.value - baseline.value
         improvement = delta if baseline.direction is Direction.HIGHER else -delta
+        if not math.isfinite(improvement):
+            raise ValueError("computed improvement must be finite")
+
         reasons: list[str] = []
         if not checks_passed:
             reasons.append("candidate validation checks did not pass")
