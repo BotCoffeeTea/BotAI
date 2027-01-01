@@ -64,6 +64,15 @@ def test_filters_by_task_role_and_step(tmp_path) -> None:
     assert len(store.list(step_id="missing")) == 0
 
 
+def test_filters_by_record_id(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    first = store.append(make_result())
+    store.append(TaskAgentResult("task-2", "auditor", "step-2", "Independent review."))
+
+    assert store.list(record_id=first["record_id"]) == (first,)
+    assert store.list(record_id="missing") == ()
+
+
 def test_limit_returns_newest_matching_records_in_file_order(tmp_path) -> None:
     store = TaskAgentResultStore(tmp_path / "results.jsonl")
     for index in range(5):
