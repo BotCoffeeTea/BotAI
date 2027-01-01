@@ -25,7 +25,7 @@ The orchestrator can invoke one explicitly enabled role through the free-only pr
 - `config/`: system configuration.
 - `policies/`: budget, permission, and quality-gate policies.
 - `schemas/`: JSON contracts.
-- `docs/`: architecture, security, operations, and phase documentation.
+- `docs/`: architecture, security, operations, phase documentation, and [task-agent result inspection](docs/RESULT_INSPECTION.md).
 - `.github/workflows/`: CI quality gates.
 
 ## Run checks
