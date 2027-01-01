@@ -70,3 +70,40 @@ def test_catalogue_rejects_boolean_version(tmp_path):
     path.write_text('{"version":true,"roles":[]}', encoding="utf-8")
     with pytest.raises(ValueError, match="unsupported catalogue version"):
         AgentRegistry.from_file(path)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        '{"version":1,"version":1,"roles":[]}',
+        '{"version":1,"roles":[{"id":"planner","id":"other"}]}',
+        '{"version":1,"roles":[],"extra":{"mode":"a","mode":"b"}}',
+    ],
+)
+def test_catalogue_rejects_duplicate_keys(tmp_path, document):
+    path = tmp_path / "roles.json"
+    path.write_text(document, encoding="utf-8")
+    with pytest.raises(ValueError, match="strict UTF-8 JSON"):
+        AgentRegistry.from_file(path)
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_catalogue_rejects_nonstandard_json_constants(tmp_path, constant):
+    path = tmp_path / "roles.json"
+    path.write_text('{"version":1,"roles":[],"extra":' + constant + '}', encoding="utf-8")
+    with pytest.raises(ValueError, match="strict UTF-8 JSON"):
+        AgentRegistry.from_file(path)
+
+
+def test_catalogue_rejects_malformed_json(tmp_path):
+    path = tmp_path / "roles.json"
+    path.write_text("{broken", encoding="utf-8")
+    with pytest.raises(ValueError, match="strict UTF-8 JSON"):
+        AgentRegistry.from_file(path)
+
+
+def test_catalogue_rejects_invalid_utf8(tmp_path):
+    path = tmp_path / "roles.json"
+    path.write_bytes(bytes([255, 254]))
+    with pytest.raises(ValueError, match="strict UTF-8 JSON"):
+        AgentRegistry.from_file(path)
