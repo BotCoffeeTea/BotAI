@@ -220,3 +220,44 @@ def test_scheduler_map_refills_worker_when_later_item_finishes_first() -> None:
 
     assert not caller.is_alive()
     assert results == [[0, 1, 2]]
+
+
+
+def test_concurrent_close_calls_receive_executor_shutdown_error() -> None:
+    shutdown_entered = Event()
+    release_shutdown = Event()
+    errors: list[BaseException] = []
+
+    class BlockingFailingExecutor:
+        def shutdown(self, wait: bool = True) -> None:
+            shutdown_entered.set()
+            if not release_shutdown.wait(timeout=5):
+                raise TimeoutError("test did not release shutdown")
+            raise RuntimeError("executor shutdown failed")
+
+    scheduler = Scheduler(max_workers=1)
+    scheduler._executor = BlockingFailingExecutor()  # type: ignore[assignment]
+
+    def close_and_capture() -> None:
+        try:
+            scheduler.close()
+        except BaseException as error:
+            errors.append(error)
+
+    first = Thread(target=close_and_capture)
+    second = Thread(target=close_and_capture)
+    first.start()
+    assert shutdown_entered.wait(timeout=5)
+    second.start()
+    try:
+        assert second.is_alive()
+    finally:
+        release_shutdown.set()
+        first.join(timeout=5)
+        second.join(timeout=5)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert len(errors) == 2
+    assert all(isinstance(error, RuntimeError) for error in errors)
+    assert all(str(error) == "executor shutdown failed" for error in errors)
