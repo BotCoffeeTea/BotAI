@@ -1,4 +1,4 @@
-"""Regression tests for scheduler concurrency limits."""
+""""Regression tests for scheduler concurrency limits."""
 
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
@@ -156,3 +156,37 @@ def test_concurrent_map_calls_share_the_scheduler_worker_ceiling() -> None:
     assert first_results == [0, 1, 2, 3]
     assert second_results == [10, 11, 12, 13]
     assert maximum_active == worker_count
+
+
+def test_concurrent_close_calls_wait_for_executor_shutdown() -> None:
+    shutdown_entered = Event()
+    release_shutdown = Event()
+    first_finished = Event()
+    second_finished = Event()
+
+    class BlockingExecutor:
+        def shutdown(self, wait: bool = True) -> None:
+            shutdown_entered.set()
+            if not release_shutdown.wait(timeout=5):
+                raise TimeoutError("test did not release shutdown")
+
+    scheduler = Scheduler(max_workers=1)
+    scheduler._executor = BlockingExecutor()  # type: ignore[assignment]
+
+    first = Thread(target=lambda: (scheduler.close(), first_finished.set()))
+    second = Thread(target=lambda: (scheduler.close(), second_finished.set()))
+
+    first.start()
+    assert shutdown_entered.wait(timeout=5)
+    second.start()
+    try:
+        assert not second_finished.wait(timeout=0.05)
+    finally:
+        release_shutdown.set()
+        first.join(timeout=5)
+        second.join(timeout=5)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert first_finished.is_set()
+    assert second_finished.is_set()
