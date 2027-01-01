@@ -10,6 +10,7 @@ from botai.agent_runtime import AgentRuntime
 from botai.models import ExecutionPlan, PlanStep, Task, TaskAgentResult, TaskStatus
 from botai.provider import GuardedProvider, ProviderAccessError
 from botai.registry import AgentRegistry
+from botai.result_store import TaskAgentResultStore
 from botai.scheduler import Scheduler
 from botai.state import StateStore
 
@@ -23,6 +24,7 @@ class Orchestrator:
         state: StateStore,
         provider: GuardedProvider | None = None,
         scheduler: Scheduler | None = None,
+        result_store: TaskAgentResultStore | None = None,
     ) -> None:
         if not isinstance(registry, AgentRegistry):
             raise ValueError("registry must be an AgentRegistry instance")
@@ -32,10 +34,13 @@ class Orchestrator:
             raise ValueError("provider must be a GuardedProvider instance or None")
         if scheduler is not None and not isinstance(scheduler, Scheduler):
             raise ValueError("scheduler must be a Scheduler instance or None")
+        if result_store is not None and not isinstance(result_store, TaskAgentResultStore):
+            raise ValueError("result_store must be a TaskAgentResultStore instance or None")
 
         self.registry = registry
         self.state = state
         self.provider = provider
+        self.result_store = result_store
         self.agent_runtime = AgentRuntime(registry, self.run_inference)
         self._owns_scheduler = scheduler is None
         self.scheduler = scheduler if scheduler is not None else Scheduler(max_workers=1)
@@ -177,6 +182,27 @@ class Orchestrator:
         )
         response = self.run_agent(role_id, prompt)
         return TaskAgentResult(task_id, role_id, step_id, response)
+
+    def persist_task_agent_result(
+        self, result: TaskAgentResult, *, idempotency_key: str | None = None
+    ) -> dict[str, Any]:
+        """Persist one result only when a store was explicitly injected by the caller."""
+        if self.result_store is None:
+            raise RuntimeError("no task-agent result store is configured")
+        if not isinstance(result, TaskAgentResult):
+            raise ValueError("result must be a TaskAgentResult instance")
+        return self.result_store.append(result, idempotency_key=idempotency_key)
+
+    def list_task_agent_results(
+        self,
+        task_id: str | None = None,
+        role_id: str | None = None,
+        step_id: str | None = None,
+    ) -> tuple[dict[str, Any], ...]:
+        """List validated stored results; requires an explicitly injected store."""
+        if self.result_store is None:
+            raise RuntimeError("no task-agent result store is configured")
+        return self.result_store.list(task_id=task_id, role_id=role_id, step_id=step_id)
 
     def run_task_agent(self, task_id: str, role_id: str, step_id: str) -> str:
         """Return the response text, preserving the original string API."""
