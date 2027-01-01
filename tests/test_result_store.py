@@ -234,3 +234,18 @@ def test_read_rejects_corruption_after_valid_record_without_returning_partial_da
         store.list()
     with pytest.raises(ValueError, match="line 2"):
         store.list_metadata()
+
+def test_rejects_duplicate_keys_inside_nested_result(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    saved = store.append(make_result())
+    encoded = json.dumps(saved)
+    encoded = encoded.replace(
+        '"task_id": "task-1"',
+        '"task_id": "task-1", "task_id": "shadowed"',
+        1,
+    )
+    path.write_text(encoded + "\\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="line 1"):
+        store.list()
