@@ -168,10 +168,10 @@ class Orchestrator:
             raise KeyError(f"unknown step for task {task_id}: {step_id}")
 
         prompt = (
-            f"Task title: {task['title']}\\n"
-            f"Task description: {task['description']}\\n"
-            f"Step ID: {selected_step['id']}\\n"
-            f"Step description: {selected_step['description']}\\n"
+            f"Task title: {task['title']}\n"
+            f"Task description: {task['description']}\n"
+            f"Step ID: {selected_step['id']}\n"
+            f"Step description: {selected_step['description']}\n"
             "Provide a recommendation and verification criteria for this step. "
             "Do not claim to have executed it or changed any files."
         )
