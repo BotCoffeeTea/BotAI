@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
+from botai.agent_runtime import AgentRuntime
 from botai.models import ExecutionPlan, PlanStep, Task, TaskStatus
 from botai.provider import GuardedProvider, ProviderAccessError
 from botai.registry import AgentRegistry
@@ -14,7 +15,7 @@ from botai.state import StateStore
 
 
 class Orchestrator:
-    """Coordinates task state; execution callbacks are explicitly supplied by callers."""
+    """Coordinates task state and exposes role-scoped guarded inference."""
 
     def __init__(
         self,
@@ -35,6 +36,7 @@ class Orchestrator:
         self.registry = registry
         self.state = state
         self.provider = provider
+        self.agent_runtime = AgentRuntime(registry, self.run_inference)
         self._owns_scheduler = scheduler is None
         self.scheduler = scheduler if scheduler is not None else Scheduler(max_workers=1)
 
@@ -133,6 +135,10 @@ class Orchestrator:
             raise ProviderAccessError("no verified free provider is configured")
         return self.provider.generate(prompt)
 
+    def run_agent(self, role_id: str, task_prompt: str) -> str:
+        """Run one enabled specialist role through the guarded provider path."""
+        return self.agent_runtime.run(role_id, task_prompt)
+
     def execute_task(
         self,
         task_id: str,
@@ -201,6 +207,7 @@ class Orchestrator:
                 ]
                 if not ready:
                     raise RuntimeError("task execution cannot make progress")
+
                 def run_ready(item: PlanStep) -> tuple[str, Exception | None]:
                     try:
                         execute_step(item)
