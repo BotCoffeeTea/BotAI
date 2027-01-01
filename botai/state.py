@@ -75,7 +75,7 @@ class StateStore:
         prefix = f".{self.path.name}."
         with os.scandir(self.path.parent) as entries:
             for entry in entries:
-                if re.fullmatch(re.escape(prefix) + r"[^./\\]+\\.tmp", entry.name) is None:
+                if re.fullmatch(re.escape(prefix) + r"[^./\\]+\.tmp", entry.name) is None:
                     continue
                 try:
                     if stat.S_ISREG(entry.stat(follow_symlinks=False).st_mode):
