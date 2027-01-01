@@ -24,6 +24,21 @@ python -m botai --task-id TASK_ID --state-file .botai/state.json
 The default state path is `.botai/state.json`. Inspection is read-only; the CLI
 does not execute, resume, retry, or mutate tasks.
 
+## Read-only task-agent result inspection
+
+The CLI can list stored result metadata and filter by task, role, or step:
+
+```bash
+python -m botai --list-agent-results --result-file .botai/results.jsonl
+python -m botai --list-agent-results --result-task-id TASK_ID
+python -m botai --result-role-id ROLE_ID --result-step-id STEP_ID
+```
+
+The default result path is `.botai/results.jsonl`. Output includes record IDs,
+task/role/step identifiers, timestamps, and whether an idempotency key exists.
+It deliberately omits generated response text and never modifies the store.
+Malformed or invalid-UTF-8 records fail closed with a CLI error.
+
 ## Policy-bound provider construction
 
 Applications that explicitly enable Groq can use

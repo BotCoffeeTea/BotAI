@@ -13,6 +13,7 @@ from botai.policy import (
     validate_permissions_policy,
     validate_quality_gates_policy,
 )
+from botai.result_store import TaskAgentResultStore
 from botai.state import StateStore
 
 
@@ -39,6 +40,20 @@ def _task_summary(task_id: str, record: Any) -> dict[str, Any]:
     }
 
 
+def _result_summary(record: dict[str, Any]) -> dict[str, Any]:
+    """Return result metadata without exposing the generated response text."""
+    result = record["result"]
+    return {
+        "record_id": record["record_id"],
+        "task_id": result["task_id"],
+        "role_id": result["role_id"],
+        "step_id": result["step_id"],
+        "generated_at": result["generated_at"],
+        "stored_at": record["stored_at"],
+        "idempotency_key_present": record["idempotency_key"] is not None,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="botai")
     parser.add_argument(
@@ -46,6 +61,20 @@ def main() -> int:
     )
     parser.add_argument("--list-tasks", action="store_true", help="list persisted task summaries")
     parser.add_argument("--task-id", help="inspect one persisted task by ID")
+    parser.add_argument(
+        "--list-agent-results",
+        action="store_true",
+        help="list safe metadata for stored agent results",
+    )
+    parser.add_argument("--result-task-id", help="filter stored results by task ID")
+    parser.add_argument("--result-role-id", help="filter stored results by agent role ID")
+    parser.add_argument("--result-step-id", help="filter stored results by plan step ID")
+    parser.add_argument(
+        "--result-file",
+        type=Path,
+        default=Path(".botai/results.jsonl"),
+        help="path to the local result JSONL file (default: .botai/results.jsonl)",
+    )
     parser.add_argument(
         "--state-file",
         type=Path,
@@ -61,6 +90,18 @@ def main() -> int:
         validate_permissions_policy(load_json(policies / "permissions-policy.json"))
         validate_quality_gates_policy(load_json(policies / "quality-gates.json"))
         print("BotAI policies: valid (free-only, least-privilege, quality gates)")
+        return 0
+
+    if args.list_agent_results or args.result_task_id or args.result_role_id or args.result_step_id:
+        try:
+            records = TaskAgentResultStore(args.result_file).list(
+                task_id=args.result_task_id,
+                role_id=args.result_role_id,
+                step_id=args.result_step_id,
+            )
+        except (OSError, UnicodeError, ValueError) as exc:
+            parser.error(f"cannot read result file: {exc}")
+        print(json.dumps([_result_summary(record) for record in records], indent=2))
         return 0
 
     if args.list_tasks or args.task_id:
