@@ -74,7 +74,9 @@ class StateStore:
             prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
         )
         try:
-            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream = os.fdopen(descriptor, "w", encoding="utf-8")
+            descriptor = -1  # The stream now owns the file descriptor.
+            with stream:
                 json.dump(
                     state,
                     stream,
@@ -89,6 +91,8 @@ class StateStore:
             os.replace(temporary_name, self.path)
             _fsync_directory(self.path.parent)
         except BaseException:
+            if descriptor >= 0:
+                os.close(descriptor)
             Path(temporary_name).unlink(missing_ok=True)
             raise
 
