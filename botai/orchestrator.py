@@ -216,6 +216,21 @@ class Orchestrator:
         *,
         resume: bool = False,
     ) -> None:
+        """Execute one task without allowing overlapping runs in this process."""
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
+        from botai.task_locks import lock_for_task
+
+        with lock_for_task(self.state.path, task_id):
+            self._execute_task_locked(task_id, execute_step, resume=resume)
+
+    def _execute_task_locked(
+        self,
+        task_id: str,
+        execute_step: Callable[[PlanStep], object],
+        *,
+        resume: bool = False,
+    ) -> None:
         """Execute a stored DAG using atomic, task-scoped state checkpoints.
 
         Resumption skips persisted completed steps. The caller must ensure handlers
