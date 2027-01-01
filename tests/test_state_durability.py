@@ -82,9 +82,12 @@ def test_process_crash_before_replace_preserves_state_and_releases_lock(tmp_path
         # The previous committed file survives, and the OS releases the lock
         # when its owning process exits, so a new writer can proceed.
         assert store.load() == {"revision": 1}
+        abandoned = list(tmp_path.glob(".state.json.*.tmp"))
+        assert len(abandoned) == 1
+
         store.save({"revision": 3})
         assert store.load() == {"revision": 3}
-        assert list(tmp_path.glob(".state.json.*.tmp"))
+        assert list(tmp_path.glob(".state.json.*.tmp")) == []
     finally:
         if worker.is_alive():
             worker.kill()
