@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from threading import Event, Lock
+from threading import BoundedSemaphore, Event, Lock
 from typing import Any, TypeVar
 
 from botai.policy import validate_budget_policy
@@ -16,7 +16,7 @@ MAX_WORKERS = 4
 
 
 class Scheduler:
-    """Own one executor so all submitted work shares a hard concurrency ceiling."""
+    """Own one executor and bound all submitted, unfinished work globally."""
 
     def __init__(self, max_workers: int = MAX_WORKERS) -> None:
         if type(max_workers) is not int or not 1 <= max_workers <= MAX_WORKERS:
@@ -24,6 +24,7 @@ class Scheduler:
             raise ValueError(message)
         self.max_workers = max_workers
         self._lock = Lock()
+        self._submission_slots = BoundedSemaphore(max_workers)
         self._executor: ThreadPoolExecutor | None = None
         self._closed = False
         self._shutdown_complete = Event()
@@ -36,7 +37,7 @@ class Scheduler:
         return cls(max_workers=policy["execution"]["max_parallel_tasks"])
 
     def map(self, function: Callable[[T], R], items: Iterable[T]) -> list[R]:
-        """Map in input order while bounding queued and running submissions."""
+        """Map in input order while bounding all unfinished submissions."""
         iterator = iter(items)
         pending: dict[Future[R], int] = {}
         completed: dict[int, R] = {}
@@ -77,13 +78,25 @@ class Scheduler:
         return [completed[index] for index in range(next_index)]
 
     def submit(self, function: Callable[..., R], *args: object, **kwargs: object) -> Future[R]:
-        """Submit atomically with respect to close, preventing shutdown races."""
-        with self._lock:
-            if self._closed:
-                raise RuntimeError("scheduler is closed")
-            if self._executor is None:
-                self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
-            return self._executor.submit(function, *args, **kwargs)
+        """Submit work without exceeding the scheduler-wide unfinished-work limit."""
+        self._submission_slots.acquire()
+        try:
+            with self._lock:
+                if self._closed:
+                    raise RuntimeError("scheduler is closed")
+                if self._executor is None:
+                    self._executor = ThreadPoolExecutor(max_workers=self.max_workers)
+                future = self._executor.submit(function, *args, **kwargs)
+                future.add_done_callback(self._release_submission_slot)
+                return future
+        except BaseException:
+            self._submission_slots.release()
+            raise
+
+    def _release_submission_slot(self, future: Future[Any]) -> None:
+        """Release capacity once a submitted future reaches a terminal state."""
+        del future
+        self._submission_slots.release()
 
     def close(self) -> None:
         """Stop accepting work and wait until executor shutdown has completed."""
