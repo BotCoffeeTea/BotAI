@@ -1,4 +1,4 @@
-""""Bounded task scheduler primitives."""
+"""Bounded task scheduler primitives."""
 
 from __future__ import annotations
 
