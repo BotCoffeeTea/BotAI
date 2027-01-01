@@ -216,7 +216,7 @@ class Orchestrator:
         *,
         resume: bool = False,
     ) -> None:
-        """Execute a stored DAG, optionally resuming after an explicit caller decision.
+        """Execute a stored DAG using atomic, task-scoped state checkpoints.
 
         Resumption skips persisted completed steps. The caller must ensure handlers
         are idempotent because a process may stop after a handler's side effect but
@@ -229,45 +229,47 @@ class Orchestrator:
         if type(resume) is not bool:
             raise ValueError("resume must be a boolean")
 
-        data = self.state.load()
-        records = self._task_records(data)
-        if task_id not in records:
-            raise KeyError(f"unknown task: {task_id}")
-        record = self._validate_record(task_id, records[task_id])
-        task_record = record["task"]
-        try:
-            status = TaskStatus(task_record["status"])
-        except ValueError as exc:
-            raise ValueError("task record contains an unknown status") from exc
-        resumable = {TaskStatus.RUNNING, TaskStatus.FAILED}
-        if status not in {TaskStatus.QUEUED, TaskStatus.PLANNED}:
-            if not resume or status not in resumable:
-                raise ValueError(f"task cannot run from status: {status.value}")
+        def claim(data: dict[str, Any]) -> tuple[ExecutionPlan, set[str]]:
+            records = self._task_records(data)
+            if task_id not in records:
+                raise KeyError(f"unknown task: {task_id}")
+            record = self._validate_record(task_id, records[task_id])
+            task_record = record["task"]
+            try:
+                status = TaskStatus(task_record["status"])
+            except ValueError as exc:
+                raise ValueError("task record contains an unknown status") from exc
+            resumable = {TaskStatus.RUNNING, TaskStatus.FAILED}
+            if status not in {TaskStatus.QUEUED, TaskStatus.PLANNED}:
+                if not resume or status not in resumable:
+                    raise ValueError(f"task cannot run from status: {status.value}")
 
-        try:
-            steps = tuple(
-                PlanStep(item["id"], item["description"], tuple(item["depends_on"]))
-                for item in record["plan"]["steps"]
-            )
-            plan = ExecutionPlan(task_id, steps)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"stored execution plan is invalid: {exc}") from exc
-        execution = record["execution"]
-        completed_list = execution["completed_steps"]
-        known_ids = {step.id for step in plan.steps}
-        completed = set(completed_list)
-        if len(completed) != len(completed_list) or not completed.issubset(known_ids):
-            raise ValueError("execution checkpoint contains invalid completed step IDs")
-        for step in plan.steps:
-            if step.id in completed and not set(step.depends_on).issubset(completed):
-                raise ValueError("execution checkpoint violates step dependencies")
+            try:
+                steps = tuple(
+                    PlanStep(item["id"], item["description"], tuple(item["depends_on"]))
+                    for item in record["plan"]["steps"]
+                )
+                plan = ExecutionPlan(task_id, steps)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"stored execution plan is invalid: {exc}") from exc
 
-        pending = {step.id: step for step in plan.steps if step.id not in completed}
-        task_record["status"] = TaskStatus.RUNNING.value
-        execution["failed_step"] = None
-        execution["attempts"] += 1
-        self.state.save(data)
+            execution = record["execution"]
+            completed_list = execution["completed_steps"]
+            known_ids = {step.id for step in plan.steps}
+            completed = set(completed_list)
+            if len(completed) != len(completed_list) or not completed.issubset(known_ids):
+                raise ValueError("execution checkpoint contains invalid completed step IDs")
+            for item in plan.steps:
+                if item.id in completed and not set(item.depends_on).issubset(completed):
+                    raise ValueError("execution checkpoint violates step dependencies")
 
+            task_record["status"] = TaskStatus.RUNNING.value
+            execution["failed_step"] = None
+            execution["attempts"] += 1
+            return plan, completed
+
+        plan, completed = self.state.update(claim)
+        pending = {item.id: item for item in plan.steps if item.id not in completed}
         step: PlanStep | None = None
         try:
             while pending:
@@ -292,27 +294,45 @@ class Orchestrator:
                         if first_error is None:
                             first_error = error
                         continue
+
+                    def checkpoint(data: dict[str, Any]) -> None:
+                        records = self._task_records(data)
+                        current = self._validate_record(task_id, records[task_id])
+                        if current["task"]["status"] != TaskStatus.RUNNING.value:
+                            raise RuntimeError("task status changed during execution")
+                        current_completed = current["execution"]["completed_steps"]
+                        if step_id not in current_completed:
+                            current_completed.append(step_id)
+
+                    self.state.update(checkpoint)
                     completed.add(step_id)
                     del pending[step_id]
-                    execution["completed_steps"] = [
-                        item.id for item in plan.steps if item.id in completed
-                    ]
-                    self.state.save(data)
+
                 if first_error is not None:
                     failed = next(item for item in ready if item.id not in completed)
                     step = failed
                     raise first_error
         except Exception as exc:
-            task_record["status"] = TaskStatus.FAILED.value
-            execution["failed_step"] = step.id if step is not None else None
-            execution["error_type"] = type(exc).__name__
-            self.state.save(data)
+            def mark_failed(data: dict[str, Any]) -> None:
+                records = self._task_records(data)
+                current = self._validate_record(task_id, records[task_id])
+                current["task"]["status"] = TaskStatus.FAILED.value
+                current["execution"]["failed_step"] = step.id if step is not None else None
+                current["execution"]["error_type"] = type(exc).__name__
+
+            self.state.update(mark_failed)
             raise
 
-        task_record["status"] = TaskStatus.COMPLETED.value
-        execution["failed_step"] = None
-        execution.pop("error_type", None)
-        self.state.save(data)
+        def mark_completed(data: dict[str, Any]) -> None:
+            records = self._task_records(data)
+            current = self._validate_record(task_id, records[task_id])
+            if current["task"]["status"] != TaskStatus.RUNNING.value:
+                raise RuntimeError("task status changed before completion")
+            current["task"]["status"] = TaskStatus.COMPLETED.value
+            current["execution"]["failed_step"] = None
+            current["execution"].pop("error_type", None)
+
+        self.state.update(mark_completed)
 
     def get_task_record(self, task_id: str) -> dict[str, Any]:
         """Return a validated task record for a non-empty string identifier."""
