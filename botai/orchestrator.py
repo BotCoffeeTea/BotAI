@@ -238,6 +238,9 @@ class Orchestrator:
         self.state.save(data)
 
     def get_task_record(self, task_id: str) -> dict[str, Any]:
+        """Return a validated task record for a non-empty string identifier."""
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError("task_id must be a non-empty string")
         records = self._task_records(self.state.load())
         if task_id not in records:
             raise KeyError(f"unknown task: {task_id}")
