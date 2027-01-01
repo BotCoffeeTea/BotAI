@@ -1,5 +1,6 @@
 """Regression tests for scheduler concurrency limits."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier, Lock
 from time import sleep
@@ -73,4 +74,38 @@ def test_scheduler_map_never_exceeds_worker_limit() -> None:
         results = scheduler.map(run, range(8))
 
     assert results == list(range(8))
+    assert maximum_active == worker_count
+
+
+def test_concurrent_map_calls_share_the_scheduler_worker_ceiling() -> None:
+    worker_count = 2
+    first_workers = Barrier(worker_count)
+    guard = Lock()
+    active = 0
+    maximum_active = 0
+    first_count = 0
+
+    def run(value: int) -> int:
+        nonlocal active, maximum_active, first_count
+        with guard:
+            active += 1
+            maximum_active = max(maximum_active, active)
+            first_count += 1
+            wait_for_peers = first_count <= worker_count
+        if wait_for_peers:
+            first_workers.wait(timeout=5)
+        sleep(0.01)
+        with guard:
+            active -= 1
+        return value
+
+    with Scheduler(max_workers=worker_count) as scheduler:
+        with ThreadPoolExecutor(max_workers=2) as callers:
+            first = callers.submit(scheduler.map, run, range(4))
+            second = callers.submit(scheduler.map, run, range(10, 14))
+            first_results = first.result()
+            second_results = second.result()
+
+    assert first_results == [0, 1, 2, 3]
+    assert second_results == [10, 11, 12, 13]
     assert maximum_active == worker_count
