@@ -1,6 +1,7 @@
 """Tests for persistent event memory and evolution evaluation."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -268,3 +269,23 @@ def test_evolution_decision_accepts_valid_record() -> None:
     decision = EvolutionDecision(False, 0.0, ("validation did not pass",))
     assert decision.recommended is False
     assert decision.improvement == 0.0
+
+
+
+def test_memory_concurrent_appends_preserve_all_jsonl_records(tmp_path) -> None:
+    path = tmp_path / "events.jsonl"
+
+    def append_event(index: int) -> None:
+        PersistentMemory(path).append(
+            "task.completed", {"task_id": f"task-{index}", "index": index}
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        list(executor.map(append_event, range(64)))
+
+    records = PersistentMemory(path).read_all()
+
+    assert len(records) == 64
+    assert {record["payload"]["task_id"] for record in records} == {
+        f"task-{index}" for index in range(64)
+    }
