@@ -295,14 +295,14 @@ class Orchestrator:
                             first_error = error
                         continue
 
-                    def checkpoint(data: dict[str, Any]) -> None:
+                    def checkpoint(data: dict[str, Any], completed_step_id: str = step_id) -> None:
                         records = self._task_records(data)
                         current = self._validate_record(task_id, records[task_id])
                         if current["task"]["status"] != TaskStatus.RUNNING.value:
                             raise RuntimeError("task status changed during execution")
                         current_completed = current["execution"]["completed_steps"]
-                        if step_id not in current_completed:
-                            current_completed.append(step_id)
+                        if completed_step_id not in current_completed:
+                            current_completed.append(completed_step_id)
 
                     self.state.update(checkpoint)
                     completed.add(step_id)
@@ -313,12 +313,14 @@ class Orchestrator:
                     step = failed
                     raise first_error
         except Exception as exc:
+            error_type = type(exc).__name__
+
             def mark_failed(data: dict[str, Any]) -> None:
                 records = self._task_records(data)
                 current = self._validate_record(task_id, records[task_id])
                 current["task"]["status"] = TaskStatus.FAILED.value
                 current["execution"]["failed_step"] = step.id if step is not None else None
-                current["execution"]["error_type"] = type(exc).__name__
+                current["execution"]["error_type"] = error_type
 
             self.state.update(mark_failed)
             raise
