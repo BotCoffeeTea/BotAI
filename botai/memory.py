@@ -12,6 +12,16 @@ def _reject_nonstandard_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON constant: {value}")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject ambiguous JSON objects containing repeated keys."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 class PersistentMemory:
     """Store structured events locally; callers must exclude secrets and personal data."""
 
@@ -47,7 +57,11 @@ class PersistentMemory:
             with self.path.open(encoding="utf-8") as stream:
                 for line_number, line in enumerate(stream, start=1):
                     try:
-                        record = json.loads(line, parse_constant=_reject_nonstandard_constant)
+                        record = json.loads(
+                            line,
+                            parse_constant=_reject_nonstandard_constant,
+                            object_pairs_hook=_reject_duplicate_keys,
+                        )
                     except (json.JSONDecodeError, ValueError) as exc:
                         raise ValueError(
                             f"invalid memory record at line {line_number}"
