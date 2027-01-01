@@ -110,3 +110,40 @@ def test_cli_result_limit_rejects_zero(tmp_path, monkeypatch) -> None:
         main()
 
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"schema_version":1,"schema_version":1}\n',
+        '{"schema_version":2}\n',
+    ],
+)
+def test_cli_reports_corrupt_jsonl_instead_of_returning_partial_results(
+    tmp_path, monkeypatch, content: str
+) -> None:
+    path = tmp_path / "corrupt.jsonl"
+    path.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--list-agent-results", "--result-file", str(path)]
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
+
+
+def test_cli_reports_invalid_utf8_instead_of_returning_partial_results(
+    tmp_path, monkeypatch
+) -> None:
+    path = tmp_path / "invalid-utf8.jsonl"
+    path.write_bytes(b"\xff\n")
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--list-agent-results", "--result-file", str(path)]
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
