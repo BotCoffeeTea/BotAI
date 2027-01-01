@@ -1,7 +1,8 @@
 """Regression tests for scheduler concurrency limits."""
 
+from concurrent.futures import Future
 from pathlib import Path
-from threading import Barrier, Lock
+from threading import Barrier, Event, Lock, Thread
 from time import sleep
 
 import pytest
@@ -74,3 +75,50 @@ def test_scheduler_map_never_exceeds_worker_limit() -> None:
 
     assert results == list(range(8))
     assert maximum_active == worker_count
+
+
+def test_scheduler_close_waits_for_submission_to_finish() -> None:
+    entered_submit = Event()
+    release_submit = Event()
+    shutdown_called = Event()
+    submitted: list[Future[str]] = []
+
+    class BlockingExecutor:
+        def submit(self, function, *args, **kwargs):
+            entered_submit.set()
+            if not release_submit.wait(timeout=5):
+                raise TimeoutError("test did not release submit")
+            future: Future[str] = Future()
+            future.set_result(function(*args, **kwargs))
+            return future
+
+        def shutdown(self, wait: bool = True) -> None:
+            shutdown_called.set()
+
+    scheduler = Scheduler(max_workers=1)
+    scheduler._executor = BlockingExecutor()  # type: ignore[assignment]
+    submit_thread = Thread(target=lambda: submitted.append(scheduler.submit(lambda: "ok")))
+    close_thread = Thread(target=scheduler.close)
+
+    submit_thread.start()
+    assert entered_submit.wait(timeout=5)
+    close_thread.start()
+    try:
+        assert not shutdown_called.wait(timeout=0.05)
+    finally:
+        release_submit.set()
+        submit_thread.join(timeout=5)
+        close_thread.join(timeout=5)
+
+    assert not submit_thread.is_alive()
+    assert not close_thread.is_alive()
+    assert submitted[0].result() == "ok"
+    assert shutdown_called.is_set()
+
+
+def test_scheduler_rejects_submit_after_close() -> None:
+    scheduler = Scheduler(max_workers=1)
+    scheduler.close()
+
+    with pytest.raises(RuntimeError, match="scheduler is closed"):
+        scheduler.submit(lambda: None)
