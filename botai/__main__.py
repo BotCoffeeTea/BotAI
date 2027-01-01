@@ -77,6 +77,7 @@ def main() -> int:
         action="store_true",
         help="list safe metadata for stored agent results",
     )
+    parser.add_argument("--result-id", help="inspect one stored result by record ID")
     parser.add_argument("--result-task-id", help="filter stored results by task ID")
     parser.add_argument("--result-role-id", help="filter stored results by agent role ID")
     parser.add_argument("--result-step-id", help="filter stored results by plan step ID")
@@ -109,13 +110,20 @@ def main() -> int:
         print("BotAI policies: valid (free-only, least-privilege, quality gates)")
         return 0
 
-    if args.list_agent_results or args.result_task_id or args.result_role_id or args.result_step_id:
+    if (
+        args.list_agent_results
+        or args.result_id
+        or args.result_task_id
+        or args.result_role_id
+        or args.result_step_id
+    ):
         try:
             records = TaskAgentResultStore(args.result_file).list(
                 task_id=args.result_task_id,
                 role_id=args.result_role_id,
                 step_id=args.result_step_id,
                 limit=args.result_limit,
+                record_id=args.result_id,
             )
         except (OSError, UnicodeError, ValueError) as exc:
             parser.error(f"cannot read result file: {exc}")
