@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -68,8 +69,25 @@ class StateStore:
             with interprocess_lock(self.path):
                 return self._load_unlocked()
 
+    def _remove_orphaned_temporary_files(self) -> None:
+        """Remove abandoned temp files for this state path while its lock is held."""
+        prefix = f".{self.path.name}."
+        with os.scandir(self.path.parent) as entries:
+            for entry in entries:
+                if not entry.name.startswith(prefix) or not entry.name.endswith(".tmp"):
+                    continue
+                try:
+                    if stat.S_ISREG(entry.stat(follow_symlinks=False).st_mode):
+                        os.unlink(entry.path)
+                except FileNotFoundError:
+                    # A non-cooperating process may have removed the entry.
+                    continue
+
     def _save_unlocked(self, state: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # save() and update() hold the per-path inter-process lock here, so
+        # no cooperating writer can still own a matching temporary file.
+        self._remove_orphaned_temporary_files()
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
         )
