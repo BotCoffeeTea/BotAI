@@ -26,7 +26,19 @@ class Orchestrator:
         self.registry = registry
         self.state = state
         self.provider = provider
-        self.scheduler = scheduler or Scheduler(max_workers=1)
+        self._owns_scheduler = scheduler is None
+        self.scheduler = scheduler if scheduler is not None else Scheduler(max_workers=1)
+
+    def close(self) -> None:
+        """Close the internally created scheduler; injected schedulers remain caller-owned."""
+        if self._owns_scheduler:
+            self.scheduler.close()
+
+    def __enter__(self) -> Orchestrator:
+        return self
+
+    def __exit__(self, exc_type: object, exc_value: object, traceback: object) -> None:
+        self.close()
 
     @staticmethod
     def _task_records(data: dict[str, Any]) -> dict[str, Any]:
