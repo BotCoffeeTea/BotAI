@@ -23,6 +23,20 @@ def test_append_and_read_round_trip(tmp_path) -> None:
     assert saved["schema_version"] == 1
 
 
+def test_jsonl_round_trip_preserves_unicode_and_embedded_newlines(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    response = "Đánh giá tiếng Việt: ổn định.\nBước tiếp theo: kiểm thử 🚀"
+
+    saved = store.append(make_result(response))
+
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0])["result"]["response"] == response
+    assert store.list() == (saved,)
+    assert store.list()[0]["result"]["response"] == response
+
+
 def test_missing_store_is_empty(tmp_path) -> None:
     assert TaskAgentResultStore(tmp_path / "missing.jsonl").list() == ()
 
