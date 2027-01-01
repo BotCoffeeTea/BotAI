@@ -4,29 +4,14 @@ from __future__ import annotations
 
 import json
 import os
-import threading
 import uuid
-import weakref
 from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from botai.models import TaskAgentResult
-
-_PATH_LOCKS: weakref.WeakValueDictionary[Path, Any] = weakref.WeakValueDictionary()
-_PATH_LOCKS_GUARD = threading.Lock()
-
-
-def _lock_for_path(path: Path) -> Any:
-    key = path.resolve()
-    with _PATH_LOCKS_GUARD:
-        lock = _PATH_LOCKS.get(key)
-        if lock is None:
-            lock = threading.RLock()
-            _PATH_LOCKS[key] = lock
-        return lock
-
+from botai.path_locks import lock_for_path
 
 _ENVELOPE_FIELDS = {
     "schema_version",
@@ -70,7 +55,7 @@ class TaskAgentResultStore:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        self._lock = _lock_for_path(self.path)
+        self._lock = lock_for_path(self.path)
 
     @staticmethod
     def _validate_record(record: Any) -> dict[str, Any]:
