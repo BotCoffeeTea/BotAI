@@ -1,4 +1,4 @@
-""""Append-only, local JSONL memory for auditable orchestration events."""
+"""Append-only, local JSONL memory for auditable orchestration events."""
 
 from __future__ import annotations
 
