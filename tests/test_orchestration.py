@@ -404,3 +404,30 @@ def test_concurrent_resume_cannot_execute_same_task_twice(tmp_path: Path) -> Non
     assert record["task"]["status"] == TaskStatus.COMPLETED.value
     assert record["execution"]["attempts"] == 1
 
+
+
+
+def test_task_lock_is_released_after_execution_error(tmp_path: Path) -> None:
+    state_path = tmp_path / "lock-release-state.json"
+    first = Orchestrator(AgentRegistry(), StateStore(state_path))
+    second = Orchestrator(AgentRegistry(), StateStore(state_path))
+    first.enqueue(
+        Task("lock-release", "Retry after failure"),
+        ExecutionPlan("lock-release", (PlanStep("step", "Retryable step"),)),
+    )
+
+    def fail(step: PlanStep) -> None:
+        raise RuntimeError("temporary failure")
+
+    with pytest.raises(RuntimeError, match="temporary failure"):
+        first.execute_task("lock-release", fail)
+
+    executed: list[str] = []
+    second.execute_task(
+        "lock-release", lambda step: executed.append(step.id), resume=True
+    )
+
+    assert executed == ["step"]
+    record = second.get_task_record("lock-release")
+    assert record["task"]["status"] == TaskStatus.COMPLETED.value
+    assert record["execution"]["attempts"] == 2
