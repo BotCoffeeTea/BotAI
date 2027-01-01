@@ -289,3 +289,16 @@ def test_scheduler_map_cancels_pending_futures_when_one_item_fails() -> None:
 
     assert pending.cancelled()
     scheduler.close()
+
+
+def test_scheduler_map_remains_usable_after_task_failure() -> None:
+    def run(value: int) -> int:
+        if value == 1:
+            raise RuntimeError("expected task failure")
+        return value * 10
+
+    with Scheduler(max_workers=2) as scheduler:
+        with pytest.raises(RuntimeError, match="expected task failure"):
+            scheduler.map(run, [1])
+
+        assert scheduler.map(run, [2, 3]) == [20, 30]
