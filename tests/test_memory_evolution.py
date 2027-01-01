@@ -64,6 +64,7 @@ def test_evolution_rejects_incomparable_metrics() -> None:
             checks_passed=True,
         )
 
+
 @pytest.mark.parametrize("event_type", [None, 1, "", "   "])
 def test_memory_rejects_invalid_event_type_on_append(tmp_path, event_type) -> None:
     memory = PersistentMemory(tmp_path / "events.jsonl")
@@ -139,3 +140,20 @@ def test_memory_accepts_timezone_aware_timestamp(tmp_path) -> None:
     }
     path.write_text(json.dumps(record) + "\n", encoding="utf-8")
     assert PersistentMemory(path).read_all() == (record,)
+
+
+@pytest.mark.parametrize(
+    "raw_record",
+    [
+        '{"timestamp":"2027-01-01T00:00:00+00:00",'
+        '"event_type":"task.done","event_type":"task.failed","payload":{}}',
+        '{"timestamp":"2027-01-01T00:00:00+00:00",'
+        '"event_type":"task.done","payload":{"state":1,"state":2}}',
+    ],
+)
+def test_memory_rejects_duplicate_json_keys(tmp_path, raw_record: str) -> None:
+    path = tmp_path / "events.jsonl"
+    path.write_text(raw_record + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="line 1"):
+        PersistentMemory(path).read_all()
