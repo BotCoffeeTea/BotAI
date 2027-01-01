@@ -1,11 +1,11 @@
-"""Bounded task scheduler primitives."""
+""""Bounded task scheduler primitives."""
 
 from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
-from threading import Lock
+from threading import Event, Lock
 from typing import Any, TypeVar
 
 from botai.policy import validate_budget_policy
@@ -27,6 +27,7 @@ class Scheduler:
         self._lock = Lock()
         self._executor: ThreadPoolExecutor | None = None
         self._closed = False
+        self._shutdown_complete = Event()
 
     @classmethod
     def from_policy(cls, policy: dict[str, Any]) -> Scheduler:
@@ -67,14 +68,25 @@ class Scheduler:
             return self._executor.submit(function, *args, **kwargs)
 
     def close(self) -> None:
-        """Stop accepting work and wait for submitted work to finish."""
+        """Stop accepting work and wait until executor shutdown has completed."""
         with self._lock:
             if self._closed:
-                return
-            self._closed = True
-            executor = self._executor
-        if executor is not None:
-            executor.shutdown(wait=True)
+                executor = None
+                wait_for_shutdown = True
+            else:
+                self._closed = True
+                executor = self._executor
+                wait_for_shutdown = False
+
+        if wait_for_shutdown:
+            self._shutdown_complete.wait()
+            return
+
+        try:
+            if executor is not None:
+                executor.shutdown(wait=True)
+        finally:
+            self._shutdown_complete.set()
 
     def __enter__(self) -> Scheduler:
         with self._lock:
