@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-import threading
-import weakref
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from botai.path_locks import lock_for_path
 
 
 def _reject_nonstandard_constant(value: str) -> None:
@@ -43,26 +43,12 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-_PATH_LOCKS: weakref.WeakValueDictionary[Path, Any] = weakref.WeakValueDictionary()
-_PATH_LOCKS_GUARD = threading.Lock()
-
-
-def _lock_for_path(path: Path) -> Any:
-    key = path.resolve()
-    with _PATH_LOCKS_GUARD:
-        lock = _PATH_LOCKS.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _PATH_LOCKS[key] = lock
-        return lock
-
-
 class PersistentMemory:
     """Store structured events locally; callers must exclude secrets and personal data."""
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        self._lock = _lock_for_path(self.path)
+        self._lock = lock_for_path(self.path)
 
     def append(self, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(event_type, str) or not event_type.strip():
