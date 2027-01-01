@@ -1,7 +1,5 @@
 """Strict input validation tests for task and execution models."""
 
-from datetime import UTC, datetime
-
 import pytest
 
 from botai.models import ExecutionPlan, PlanStep, Task, TaskStatus
