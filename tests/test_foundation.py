@@ -110,6 +110,39 @@ def test_unsafe_secret_modification_is_rejected() -> None:
         validate_budget_policy(policy)
 
 
+@pytest.mark.parametrize(
+    ("section", "key", "value"),
+    [
+        ("execution", "max_parallel_tasks", 0),
+        ("execution", "max_parallel_tasks", 5),
+        ("execution", "max_parallel_tasks", True),
+        ("execution", "max_task_runtime_minutes", -1),
+        ("execution", "max_task_runtime_minutes", 1.5),
+        ("execution", "max_repair_attempts", -1),
+        ("execution", "max_evolution_cycles", False),
+        ("storage", "use_git_for_persistent_state", "yes"),
+        ("storage", "use_artifacts_for_temporary_outputs", 1),
+        ("storage", "artifact_retention_days", 0),
+        ("storage", "artifact_retention_days", True),
+    ],
+)
+def test_invalid_execution_and_storage_policy_values_are_rejected(
+    section: str, key: str, value: object
+) -> None:
+    policy = load_json(ROOT / "policies" / "budget-policy.json")
+    policy[section][key] = value
+    with pytest.raises(PolicyError, match=f"{section}.{key}"):
+        validate_budget_policy(policy)
+
+
+@pytest.mark.parametrize("section", ["execution", "storage"])
+def test_policy_requires_execution_and_storage_sections(section: str) -> None:
+    policy = load_json(ROOT / "policies" / "budget-policy.json")
+    del policy[section]
+    with pytest.raises(PolicyError, match=f"policy.{section}"):
+        validate_budget_policy(policy)
+
+
 def test_permissions_policy_disallows_default_branch_writes() -> None:
     policy = load_json(ROOT / "policies" / "permissions-policy.json")
     assert policy["agent_permissions"]["may_write_default_branch"] is False

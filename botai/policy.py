@@ -43,19 +43,21 @@ def load_json(path: str | Path) -> dict[str, Any]:
 
 
 def validate_budget_policy(policy: dict[str, Any]) -> None:
-    """Enforce the non-negotiable free-only execution policy."""
+    """Enforce BotAI's free-only, bounded-execution policy."""
     if not isinstance(policy, dict):
         raise PolicyError("policy must be a JSON object")
 
     sections = {}
-    for name in ("budget", "ai", "safety"):
+    for name in ("budget", "execution", "ai", "storage", "safety"):
         section = policy.get(name)
         if not isinstance(section, dict):
             raise PolicyError(f"policy.{name} must be an object")
         sections[name] = section
 
     budget = sections["budget"]
+    execution = sections["execution"]
     ai = sections["ai"]
+    storage = sections["storage"]
     safety = sections["safety"]
 
     if budget.get("mode") != "free_only":
@@ -63,6 +65,18 @@ def validate_budget_policy(policy: dict[str, Any]) -> None:
     for key in ("allow_paid_services", "allow_billing_activation", "allow_larger_runners"):
         if budget.get(key) is not False:
             raise PolicyError(f"budget.{key} must be false")
+
+    for key in ("max_parallel_tasks", "max_task_runtime_minutes"):
+        value = execution.get(key)
+        if type(value) is not int or value < 1:
+            raise PolicyError(f"execution.{key} must be a positive integer")
+    if execution["max_parallel_tasks"] > 4:
+        raise PolicyError("execution.max_parallel_tasks must not exceed 4")
+    for key in ("max_repair_attempts", "max_evolution_cycles"):
+        value = execution.get(key)
+        if type(value) is not int or value < 0:
+            raise PolicyError(f"execution.{key} must be a non-negative integer")
+
     if ai.get("paid_fallback") is not False:
         raise PolicyError("ai.paid_fallback must be false")
     if ai.get("require_verified_free_access") is not True:
@@ -77,6 +91,14 @@ def validate_budget_policy(policy: dict[str, Any]) -> None:
         raise PolicyError("ai.max_retries must be 0; provider retries are disabled")
     if ai.get("stop_when_quota_exhausted") is not True:
         raise PolicyError("ai.stop_when_quota_exhausted must be true")
+
+    for key in ("use_git_for_persistent_state", "use_artifacts_for_temporary_outputs"):
+        if type(storage.get(key)) is not bool:
+            raise PolicyError(f"storage.{key} must be a boolean")
+    retention = storage.get("artifact_retention_days")
+    if type(retention) is not int or retention < 1:
+        raise PolicyError("storage.artifact_retention_days must be a positive integer")
+
     for key in (
         "allow_secret_modification",
         "allow_billing_changes",
