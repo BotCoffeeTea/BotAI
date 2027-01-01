@@ -17,10 +17,20 @@ class AgentRole:
     responsibility: str = ""
 
     def __post_init__(self) -> None:
-        if not self.id or not self.name or not self.group:
-            raise ValueError("agent id, name, and group are required")
-        if not self.capabilities or any(not item.strip() for item in self.capabilities):
-            raise ValueError("an agent role must declare non-empty capabilities")
+        for field_name in ("id", "name", "group"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"agent {field_name} must be a non-empty string")
+        if not isinstance(self.capabilities, tuple) or not self.capabilities:
+            raise ValueError("agent capabilities must be a non-empty tuple of strings")
+        if any(not isinstance(item, str) or not item.strip() for item in self.capabilities):
+            raise ValueError("agent capabilities must contain non-empty strings")
+        if len(set(self.capabilities)) != len(self.capabilities):
+            raise ValueError("agent capabilities must be unique")
+        if type(self.enabled) is not bool:
+            raise ValueError("agent enabled must be a boolean")
+        if not isinstance(self.responsibility, str):
+            raise ValueError("agent responsibility must be a string")
 
 
 class AgentRegistry:
@@ -30,17 +40,27 @@ class AgentRegistry:
         self._roles: dict[str, AgentRole] = {}
 
     def register(self, role: AgentRole) -> None:
+        if not isinstance(role, AgentRole):
+            raise ValueError("role must be an AgentRole instance")
         if role.id in self._roles:
             raise ValueError(f"agent role already registered: {role.id}")
         self._roles[role.id] = role
 
     def get(self, role_id: str) -> AgentRole:
+        if not isinstance(role_id, str) or not role_id.strip():
+            raise ValueError("role_id must be a non-empty string")
         try:
             return self._roles[role_id]
         except KeyError as exc:
             raise KeyError(f"unknown agent role: {role_id}") from exc
 
     def select(self, capabilities: set[str], *, enabled_only: bool = True) -> tuple[AgentRole, ...]:
+        if not isinstance(capabilities, set) or any(
+            not isinstance(item, str) or not item.strip() for item in capabilities
+        ):
+            raise ValueError("capabilities must be a set of non-empty strings")
+        if type(enabled_only) is not bool:
+            raise ValueError("enabled_only must be a boolean")
         return tuple(
             role
             for role in self._roles.values()
@@ -53,10 +73,14 @@ class AgentRegistry:
     @classmethod
     def from_file(cls, path: str | Path) -> AgentRegistry:
         """Load and validate a JSON catalogue without enabling any role implicitly."""
+        if not isinstance(path, (str, Path)) or (isinstance(path, str) and not path.strip()):
+            raise ValueError("catalogue path must be a non-empty string or Path")
         source = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(source, dict) or set(source) != {"version", "roles"}:
             raise ValueError("catalogue must contain only version and roles")
-        if source["version"] != 1 or not isinstance(source["roles"], list):
+        if type(source["version"]) is not int or source["version"] != 1 or not isinstance(
+            source["roles"], list
+        ):
             raise ValueError("unsupported catalogue version or invalid roles list")
         registry = cls()
         for item in source["roles"]:
