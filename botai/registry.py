@@ -5,6 +5,20 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
+
+def _reject_nonstandard_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON constant: {value}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,10 +86,17 @@ class AgentRegistry:
 
     @classmethod
     def from_file(cls, path: str | Path) -> AgentRegistry:
-        """Load and validate a JSON catalogue without enabling any role implicitly."""
+        """Load strict UTF-8 JSON and validate a catalogue without enabling roles implicitly."""
         if not isinstance(path, (str, Path)) or (isinstance(path, str) and not path.strip()):
             raise ValueError("catalogue path must be a non-empty string or Path")
-        source = json.loads(Path(path).read_text(encoding="utf-8"))
+        try:
+            source = json.loads(
+                Path(path).read_text(encoding="utf-8"),
+                parse_constant=_reject_nonstandard_constant,
+                object_pairs_hook=_reject_duplicate_keys,
+            )
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+            raise ValueError("catalogue file is not valid strict UTF-8 JSON") from exc
         if not isinstance(source, dict) or set(source) != {"version", "roles"}:
             raise ValueError("catalogue must contain only version and roles")
         if type(source["version"]) is not int or source["version"] != 1 or not isinstance(
