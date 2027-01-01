@@ -157,3 +157,34 @@ def test_list_metadata_excludes_generated_response_text(tmp_path) -> None:
     )
     assert "response" not in metadata[0]
     assert "private response" not in repr(metadata)
+
+
+def test_list_metadata_applies_combined_filters(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    selected = store.append(
+        TaskAgentResult("task-1", "engineer", "step-1", "selected")
+    )
+    store.append(TaskAgentResult("task-1", "auditor", "step-1", "wrong role"))
+    store.append(TaskAgentResult("task-1", "engineer", "step-2", "wrong step"))
+    store.append(TaskAgentResult("task-2", "engineer", "step-1", "wrong task"))
+
+    metadata = store.list_metadata(
+        task_id="task-1",
+        role_id="engineer",
+        step_id="step-1",
+    )
+
+    assert [item["record_id"] for item in metadata] == [selected["record_id"]]
+
+
+def test_list_metadata_limit_keeps_newest_matching_records(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    for index in range(4):
+        store.append(
+            TaskAgentResult("task-1", "engineer", f"step-{index}", f"response-{index}")
+        )
+
+    metadata = store.list_metadata(task_id="task-1", limit=2)
+
+    assert [item["step_id"] for item in metadata] == ["step-2", "step-3"]
+    assert all("response" not in item for item in metadata)
