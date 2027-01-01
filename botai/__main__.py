@@ -7,7 +7,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from botai.policy import load_json, validate_budget_policy
+from botai.policy import (
+    load_json,
+    validate_budget_policy,
+    validate_permissions_policy,
+    validate_quality_gates_policy,
+)
 from botai.state import StateStore
 
 
@@ -36,7 +41,9 @@ def _task_summary(task_id: str, record: Any) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="botai")
-    parser.add_argument("--check-policy", action="store_true", help="validate free-only policy")
+    parser.add_argument(
+        "--check-policy", action="store_true", help="validate all governance policies"
+    )
     parser.add_argument("--list-tasks", action="store_true", help="list persisted task summaries")
     parser.add_argument("--task-id", help="inspect one persisted task by ID")
     parser.add_argument(
@@ -49,8 +56,11 @@ def main() -> int:
 
     if args.check_policy:
         root = Path(__file__).resolve().parents[1]
-        validate_budget_policy(load_json(root / "policies" / "budget-policy.json"))
-        print("BotAI policy: valid (free-only)")
+        policies = root / "policies"
+        validate_budget_policy(load_json(policies / "budget-policy.json"))
+        validate_permissions_policy(load_json(policies / "permissions-policy.json"))
+        validate_quality_gates_policy(load_json(policies / "quality-gates.json"))
+        print("BotAI policies: valid (free-only, least-privilege, quality gates)")
         return 0
 
     if args.list_tasks or args.task_id:

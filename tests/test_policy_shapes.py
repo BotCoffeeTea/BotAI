@@ -21,5 +21,5 @@ def test_policy_rejects_non_object_sections(section, invalid_value) -> None:
 
 @pytest.mark.parametrize("invalid_policy", [None, [], "invalid", 7])
 def test_policy_rejects_non_object_root(invalid_policy) -> None:
-    with pytest.raises(PolicyError, match="policy must be a JSON object"):
+    with pytest.raises(PolicyError, match="policy must be an object"):
         validate_budget_policy(invalid_policy)
