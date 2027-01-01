@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import time
 from collections.abc import Iterator
@@ -33,7 +34,9 @@ def interprocess_lock(path: str | Path) -> Iterator[None]:
                     stream.seek(0)
                     msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                     break
-                except OSError:
+                except OSError as exc:
+                    if exc.errno != errno.EACCES:
+                        raise
                     time.sleep(0.05)
             try:
                 yield
