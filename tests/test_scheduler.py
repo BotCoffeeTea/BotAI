@@ -302,3 +302,43 @@ def test_scheduler_map_remains_usable_after_task_failure() -> None:
             scheduler.map(run, [1])
 
         assert scheduler.map(run, [2, 3]) == [20, 30]
+
+
+def test_scheduler_submit_bounds_unfinished_work_across_callers() -> None:
+    third_submitted = Event()
+    futures: list[Future[str]] = []
+
+    class ControlledExecutor:
+        def submit(self, function, *args, **kwargs):
+            future: Future[str] = Future()
+            futures.append(future)
+            if len(futures) == 3:
+                third_submitted.set()
+            return future
+
+        def shutdown(self, wait: bool = True) -> None:
+            return None
+
+    scheduler = Scheduler(max_workers=2)
+    scheduler._executor = ControlledExecutor()  # type: ignore[assignment]
+    first = scheduler.submit(lambda: "first")
+    second = scheduler.submit(lambda: "second")
+    submitted: list[Future[str]] = []
+    caller = Thread(target=lambda: submitted.append(scheduler.submit(lambda: "third")))
+
+    caller.start()
+    try:
+        assert not third_submitted.wait(timeout=0.05)
+        assert len(futures) == 2
+        first.set_result("first")
+        assert third_submitted.wait(timeout=5)
+    finally:
+        second.set_result("second")
+        if len(futures) == 3 and not futures[2].done():
+            futures[2].set_result("third")
+        caller.join(timeout=5)
+
+    assert not caller.is_alive()
+    assert len(submitted) == 1
+    assert submitted[0].result() == "third"
+    scheduler.close()
