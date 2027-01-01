@@ -158,6 +158,7 @@ def test_memory_rejects_duplicate_json_keys(tmp_path, raw_record: str) -> None:
     with pytest.raises(ValueError, match="line 1"):
         PersistentMemory(path).read_all()
 
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -224,3 +225,19 @@ def test_evolution_requires_boolean_validation_result(checks_passed) -> None:
 def test_evolution_rejects_non_metric_inputs(baseline, candidate) -> None:
     with pytest.raises(ValueError, match="Metric instances"):
         EvolutionEvaluator().evaluate(baseline, candidate, checks_passed=True)
+
+
+@pytest.mark.parametrize(
+    "baseline,candidate,direction",
+    [
+        (-1e308, 1e308, Direction.HIGHER),
+        (1e308, -1e308, Direction.LOWER),
+    ],
+)
+def test_evolution_rejects_overflowed_improvement(baseline, candidate, direction) -> None:
+    with pytest.raises(ValueError, match="computed improvement must be finite"):
+        EvolutionEvaluator().evaluate(
+            Metric("quality", baseline, direction),
+            Metric("quality", candidate, direction),
+            checks_passed=True,
+        )
