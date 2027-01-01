@@ -42,23 +42,22 @@ def load_json(path: str | Path) -> dict[str, Any]:
     return value
 
 
+def _require_object(value: Any, name: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise PolicyError(f"{name} must be an object")
+    return value
+
+
 def validate_budget_policy(policy: dict[str, Any]) -> None:
     """Enforce BotAI's free-only, bounded-execution policy."""
-    if not isinstance(policy, dict):
-        raise PolicyError("policy must be a JSON object")
-
-    sections = {}
-    for name in ("budget", "execution", "ai", "storage", "safety"):
-        section = policy.get(name)
-        if not isinstance(section, dict):
-            raise PolicyError(f"policy.{name} must be an object")
-        sections[name] = section
-
-    budget = sections["budget"]
-    execution = sections["execution"]
-    ai = sections["ai"]
-    storage = sections["storage"]
-    safety = sections["safety"]
+    _require_object(policy, "policy")
+    sections = {
+        name: _require_object(policy.get(name), f"policy.{name}")
+        for name in ("budget", "execution", "ai", "storage", "safety")
+    }
+    budget, execution, ai, storage, safety = (
+        sections[name] for name in ("budget", "execution", "ai", "storage", "safety")
+    )
 
     if budget.get("mode") != "free_only":
         raise PolicyError("budget.mode must be 'free_only'")
@@ -107,3 +106,61 @@ def validate_budget_policy(policy: dict[str, Any]) -> None:
     ):
         if safety.get(key) is not False:
             raise PolicyError(f"safety.{key} must be false")
+
+
+def validate_permissions_policy(policy: dict[str, Any]) -> None:
+    """Enforce least-privilege repository access and human approval boundaries."""
+    _require_object(policy, "permissions policy")
+    token = _require_object(
+        policy.get("default_token_permissions"), "default_token_permissions"
+    )
+    if token != {"contents": "read", "pull-requests": "read"}:
+        raise PolicyError("default_token_permissions must remain read-only")
+
+    agents = _require_object(policy.get("agent_permissions"), "agent_permissions")
+    expected = {
+        "may_create_feature_branches": True,
+        "may_write_feature_branches": True,
+        "may_open_pull_requests": True,
+        "may_write_default_branch": False,
+        "may_modify_secrets": False,
+        "may_change_repository_permissions": False,
+    }
+    for key, required in expected.items():
+        if agents.get(key) is not required:
+            raise PolicyError(f"agent_permissions.{key} must be {str(required).lower()}")
+
+    approvals = policy.get("human_approval_required_for")
+    required_approvals = {
+        "secret_changes",
+        "billing_changes",
+        "permission_escalation",
+        "destructive_production_actions",
+    }
+    if (
+        not isinstance(approvals, list)
+        or any(not isinstance(item, str) or not item for item in approvals)
+        or not required_approvals.issubset(approvals)
+    ):
+        raise PolicyError("human_approval_required_for must include all protected actions")
+
+
+def validate_quality_gates_policy(policy: dict[str, Any]) -> None:
+    """Validate required quality gates and strict security thresholds."""
+    _require_object(policy, "quality gates policy")
+    required = policy.get("required")
+    if (
+        not isinstance(required, list)
+        or not required
+        or any(not isinstance(item, str) or not item.strip() for item in required)
+        or len(required) != len(set(required))
+    ):
+        raise PolicyError("required must be a non-empty list of unique gate names")
+
+    security = _require_object(policy.get("security"), "security")
+    for key in ("unresolved_critical_allowed", "unresolved_high_allowed"):
+        value = security.get(key)
+        if type(value) is not int or value != 0:
+            raise PolicyError(f"security.{key} must be 0")
+    if policy.get("release_requires_all_gates") is not True:
+        raise PolicyError("release_requires_all_gates must be true")
