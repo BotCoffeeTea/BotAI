@@ -1,5 +1,7 @@
 """Regression tests for malformed and invalid state-store data."""
 
+import os
+
 import pytest
 
 from botai.state import StateStore
@@ -96,7 +98,6 @@ def test_failed_atomic_replace_preserves_existing_state_and_cleans_temp_file(
     assert list(tmp_path.glob(".state.json.*.tmp")) == []
 
 
-
 def test_directory_fsync_failure_reports_error_after_atomic_replace(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -115,4 +116,27 @@ def test_directory_fsync_failure_reports_error_after_atomic_replace(
     # os.replace already committed the new file; only directory-entry
     # durability confirmation failed.
     assert store.load() == {"revision": 2}
+    assert list(tmp_path.glob(".state.json.*.tmp")) == []
+
+
+def test_fdopen_failure_closes_raw_descriptor_and_cleans_temp_file(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "state.json"
+    store = StateStore(path)
+    descriptors: list[int] = []
+
+    def fail_fdopen(descriptor: int, *args, **kwargs):
+        descriptors.append(descriptor)
+        raise OSError("simulated fdopen failure")
+
+    monkeypatch.setattr("botai.state.os.fdopen", fail_fdopen)
+
+    with pytest.raises(OSError, match="simulated fdopen failure"):
+        store.save({"revision": 1})
+
+    assert len(descriptors) == 1
+    with pytest.raises(OSError):
+        os.fstat(descriptors[0])
+    assert not path.exists()
     assert list(tmp_path.glob(".state.json.*.tmp")) == []
