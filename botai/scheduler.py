@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from collections import deque
 from collections.abc import Callable, Iterable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from threading import Event, Lock
 from typing import Any, TypeVar
 
@@ -38,25 +37,36 @@ class Scheduler:
     def map(self, function: Callable[[T], R], items: Iterable[T]) -> list[R]:
         """Map in input order while bounding queued and running submissions."""
         iterator = iter(items)
-        pending: deque[Future[R]] = deque()
-        results: list[R] = []
+        pending: dict[Future[R], int] = {}
+        completed: dict[int, R] = {}
+        next_index = 0
+        exhausted = False
 
-        for _ in range(self.max_workers):
+        while len(pending) < self.max_workers and not exhausted:
             try:
                 item = next(iterator)
             except StopIteration:
+                exhausted = True
                 break
-            pending.append(self.submit(function, item))
+            pending[self.submit(function, item)] = next_index
+            next_index += 1
 
         while pending:
-            results.append(pending.popleft().result())
-            try:
-                item = next(iterator)
-            except StopIteration:
-                continue
-            pending.append(self.submit(function, item))
+            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for future in finished:
+                index = pending.pop(future)
+                completed[index] = future.result()
 
-        return results
+            while len(pending) < self.max_workers and not exhausted:
+                try:
+                    item = next(iterator)
+                except StopIteration:
+                    exhausted = True
+                    break
+                pending[self.submit(function, item)] = next_index
+                next_index += 1
+
+        return [completed[index] for index in range(next_index)]
 
     def submit(self, function: Callable[..., R], *args: object, **kwargs: object) -> Future[R]:
         """Submit atomically with respect to close, preventing shutdown races."""
