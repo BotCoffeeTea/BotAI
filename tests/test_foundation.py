@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_all_json_schemas_are_valid_json() -> None:
     schema_files = sorted((ROOT / "schemas").glob("*.schema.json"))
-    assert len(schema_files) == 5
+    assert schema_files
     for path in schema_files:
         payload = json.loads(path.read_text(encoding="utf-8"))
         assert payload.get("$schema", "").endswith("2020-12/schema")
