@@ -1,4 +1,4 @@
-"""Tests for task-step scoped agent dispatch."""
+""""Tests for task-step scoped agent dispatch."""
 
 import pytest
 
@@ -120,3 +120,28 @@ def test_task_agent_result_rejects_invalid_fields() -> None:
         TaskAgentResult("task-1", "engineer", "step-1", "  ")
     with pytest.raises(ValueError, match="timezone-aware"):
         TaskAgentResult("task-1", "engineer", "step-1", "Valid response", "2027-01-01T00:00:00")
+
+
+def test_task_agent_result_round_trips_through_dict() -> None:
+    original = TaskAgentResult(
+        "task-1", "engineer", "step-1", "Review this proposal.", "2027-01-01T00:00:00+00:00"
+    )
+
+    assert TaskAgentResult.from_dict(original.to_dict()) == original
+
+
+def test_task_agent_result_rejects_missing_and_unknown_fields() -> None:
+    payload = TaskAgentResult("task-1", "engineer", "step-1", "Review.").to_dict()
+    del payload["response"]
+    with pytest.raises(ValueError, match="fields"):
+        TaskAgentResult.from_dict(payload)
+    payload["unexpected"] = "value"
+    with pytest.raises(ValueError, match="fields"):
+        TaskAgentResult.from_dict(payload)
+
+
+def test_task_agent_result_rejects_non_string_values() -> None:
+    payload = TaskAgentResult("task-1", "engineer", "step-1", "Review.").to_dict()
+    payload["response"] = 7
+    with pytest.raises(ValueError, match="response"):
+        TaskAgentResult.from_dict(payload)
