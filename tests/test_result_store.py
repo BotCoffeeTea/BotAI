@@ -112,6 +112,8 @@ def test_rejects_invalid_records(tmp_path, content: str) -> None:
 
     with pytest.raises(ValueError, match="line 1"):
         TaskAgentResultStore(path).list()
+    with pytest.raises(ValueError, match="line 1"):
+        TaskAgentResultStore(path).list_metadata()
 
 
 def test_rejects_invalid_utf8(tmp_path) -> None:
@@ -120,6 +122,8 @@ def test_rejects_invalid_utf8(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="UTF-8"):
         TaskAgentResultStore(path).list()
+    with pytest.raises(ValueError, match="UTF-8"):
+        TaskAgentResultStore(path).list_metadata()
 
 
 def test_record_schema_contract(tmp_path) -> None:
