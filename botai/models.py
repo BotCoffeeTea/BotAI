@@ -1,10 +1,11 @@
-"""Typed task and execution-plan models."""
+""""Typed task and execution-plan models."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 
 class TaskStatus(StrEnum):
@@ -34,6 +35,26 @@ class TaskAgentResult:
         if not isinstance(self.response, str) or not self.response.strip():
             raise ValueError("response must be a non-empty string")
         _validate_aware_timestamp(self.generated_at, "result generated_at")
+
+    def to_dict(self) -> dict[str, str]:
+        """Return a JSON-compatible snapshot without persisting it implicitly."""
+        return {
+            "task_id": self.task_id,
+            "role_id": self.role_id,
+            "step_id": self.step_id,
+            "response": self.response,
+            "generated_at": self.generated_at,
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> TaskAgentResult:
+        """Build a result from an exact, validated mapping."""
+        expected = {"task_id", "role_id", "step_id", "response", "generated_at"}
+        if not isinstance(value, dict):
+            raise ValueError("task-agent result must be an object")
+        if set(value) != expected:
+            raise ValueError("task-agent result fields do not match the schema")
+        return cls(**value)
 
 
 @dataclass(frozen=True, slots=True)
