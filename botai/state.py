@@ -13,6 +13,16 @@ def _reject_nonstandard_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON constant: {value}")
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject ambiguous JSON objects containing repeated keys."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 class StateStore:
     """Persist a JSON object and reject malformed state with clear errors."""
 
@@ -24,7 +34,11 @@ class StateStore:
             return {}
         try:
             with self.path.open(encoding="utf-8") as stream:
-                value = json.load(stream, parse_constant=_reject_nonstandard_constant)
+                value = json.load(
+                    stream,
+                    parse_constant=_reject_nonstandard_constant,
+                    object_pairs_hook=_reject_duplicate_keys,
+                )
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             raise ValueError(f"state file is not valid UTF-8 JSON: {self.path}") from exc
         if not isinstance(value, dict):
