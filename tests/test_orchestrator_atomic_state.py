@@ -2,8 +2,6 @@
 
 from concurrent.futures import ThreadPoolExecutor
 
-import pytest
-
 from botai.models import ExecutionPlan, PlanStep, Task
 from botai.orchestrator import Orchestrator
 from botai.registry import AgentRegistry
