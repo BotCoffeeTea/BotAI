@@ -1,4 +1,4 @@
-""""Regression tests for scheduler concurrency limits."""
+"""Regression tests for scheduler concurrency limits."""
 
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
