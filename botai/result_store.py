@@ -13,11 +13,11 @@ from typing import Any
 
 from botai.models import TaskAgentResult
 
-_PATH_LOCKS: dict[Path, threading.RLock] = {}
+_PATH_LOCKS: dict[Path, Any] = {}
 _PATH_LOCKS_GUARD = threading.Lock()
 
 
-def _lock_for_path(path: Path) -> threading.RLock:
+def _lock_for_path(path: Path) -> Any:
     key = path.resolve()
     with _PATH_LOCKS_GUARD:
         lock = _PATH_LOCKS.get(key)
