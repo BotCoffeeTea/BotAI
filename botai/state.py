@@ -47,7 +47,8 @@ class StateStore:
     """Persist a JSON object with thread- and process-safe updates."""
 
     def __init__(self, path: str | Path) -> None:
-        self.path = Path(path)
+        # Atomic replacement must target the resolved file, not replace a symlink.
+        self.path = Path(path).resolve()
 
     def _load_unlocked(self) -> dict[str, Any]:
         if not self.path.exists():
