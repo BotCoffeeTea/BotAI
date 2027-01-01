@@ -78,7 +78,7 @@ class StateStore:
                     continue
                 try:
                     if stat.S_ISREG(entry.stat(follow_symlinks=False).st_mode):
-                        entry.unlink()
+                        os.unlink(entry.path)
                 except FileNotFoundError:
                     # A non-cooperating process may have removed the entry.
                     continue
