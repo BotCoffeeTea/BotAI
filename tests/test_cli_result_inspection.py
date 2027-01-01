@@ -1,0 +1,60 @@
+"""Read-only CLI inspection tests for stored task-agent results."""
+
+import json
+
+from botai.__main__ import main
+from botai.models import TaskAgentResult
+from botai.result_store import TaskAgentResultStore
+
+
+def test_cli_lists_safe_result_metadata_without_response_text(tmp_path, monkeypatch, capsys) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    store.append(
+        TaskAgentResult("task-1", "engineer", "step-1", "private generated response"),
+        idempotency_key="request-1",
+    )
+    store.append(TaskAgentResult("task-2", "auditor", "step-2", "another private response"))
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["botai", "--list-agent-results", "--result-file", str(path), "--result-task-id", "task-1"],
+    )
+
+    assert main() == 0
+    output = capsys.readouterr().out
+    records = json.loads(output)
+
+    assert len(records) == 1
+    assert records[0]["task_id"] == "task-1"
+    assert records[0]["role_id"] == "engineer"
+    assert records[0]["step_id"] == "step-1"
+    assert records[0]["idempotency_key_present"] is True
+    assert "response" not in records[0]
+    assert "private generated response" not in output
+
+
+def test_cli_result_filters_can_be_used_without_list_flag(tmp_path, monkeypatch, capsys) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    store.append(TaskAgentResult("task-1", "engineer", "step-1", "Review."))
+    store.append(TaskAgentResult("task-1", "auditor", "step-2", "Audit."))
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["botai", "--result-file", str(path), "--result-role-id", "auditor"],
+    )
+
+    assert main() == 0
+    records = json.loads(capsys.readouterr().out)
+    assert [record["role_id"] for record in records] == ["auditor"]
+
+
+def test_cli_missing_result_file_returns_empty_list(tmp_path, monkeypatch, capsys) -> None:
+    path = tmp_path / "missing.jsonl"
+    monkeypatch.setattr(
+        "sys.argv", ["botai", "--list-agent-results", "--result-file", str(path)]
+    )
+
+    assert main() == 0
+    assert json.loads(capsys.readouterr().out) == []
