@@ -19,7 +19,7 @@ class Scheduler:
 
     def __init__(self, max_workers: int = MAX_WORKERS) -> None:
         if type(max_workers) is not int or not 1 <= max_workers <= MAX_WORKERS:
-            raise ValueError(f"max_workers must be an integer between 1 and {MAX_WORKERS}")
+            raise ValueError(f"max_workers must be an integer, at least one and no more than {MAX_WORKERS}")
         self.max_workers = max_workers
 
     @classmethod
