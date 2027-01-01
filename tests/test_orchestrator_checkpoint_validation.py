@@ -1,5 +1,7 @@
 """Validation tests for durable task execution checkpoints."""
 
+from typing import Any
+
 import pytest
 
 from botai.models import ExecutionPlan, PlanStep, Task
@@ -39,7 +41,7 @@ def test_resume_rejects_invalid_durable_checkpoints(
         with pytest.raises(RuntimeError, match="simulated interruption"):
             orchestrator.execute_task("invalid-checkpoint", interrupt)
 
-        def corrupt_checkpoint(data: dict[str, object]) -> None:
+        def corrupt_checkpoint(data: dict[str, Any]) -> None:
             tasks = data["tasks"]
             record = tasks["invalid-checkpoint"]
             record["execution"]["completed_steps"] = completed_steps
