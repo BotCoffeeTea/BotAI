@@ -1,10 +1,22 @@
 """Durability tests for atomic state replacement."""
 
+import multiprocessing
 import os
 
 import pytest
 
 from botai.state import StateStore
+
+
+def _stop_before_state_replace(path: str, reached_replace: object) -> None:
+    import botai.state as state_module
+
+    def wait_at_replace(_source: str, _destination: str) -> None:
+        reached_replace.set()
+        multiprocessing.Event().wait()
+
+    state_module.os.replace = wait_at_replace
+    StateStore(path).save({"revision": 2})
 
 
 @pytest.mark.skipif(os.name != "posix", reason="directory fsync is POSIX-specific")
@@ -46,3 +58,34 @@ def test_directory_fsync_failure_propagates_after_atomic_replace(
     # The atomic replace already happened; the error means rename durability is uncertain.
     assert StateStore(path).load() == {"revision": 2}
     assert list(tmp_path.glob(".state.json.*.tmp")) == []
+
+
+def test_process_crash_before_replace_preserves_state_and_releases_lock(tmp_path) -> None:
+    path = tmp_path / "state.json"
+    store = StateStore(path)
+    store.save({"revision": 1})
+
+    context = multiprocessing.get_context("spawn")
+    reached_replace = context.Event()
+    worker = context.Process(
+        target=_stop_before_state_replace,
+        args=(str(path), reached_replace),
+    )
+    worker.start()
+    try:
+        assert reached_replace.wait(timeout=15), "worker did not reach atomic replace"
+        worker.terminate()
+        worker.join(timeout=10)
+        assert not worker.is_alive()
+        assert worker.exitcode is not None and worker.exitcode != 0
+
+        # The previous committed file survives, and the OS releases the lock
+        # when its owning process exits, so a new writer can proceed.
+        assert store.load() == {"revision": 1}
+        store.save({"revision": 3})
+        assert store.load() == {"revision": 3}
+        assert list(tmp_path.glob(".state.json.*.tmp"))
+    finally:
+        if worker.is_alive():
+            worker.kill()
+            worker.join(timeout=5)
