@@ -53,6 +53,7 @@ def _result_summary(record: dict[str, Any]) -> dict[str, Any]:
         "idempotency_key_present": record["idempotency_key"] is not None,
     }
 
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="botai")
     parser.add_argument(
@@ -61,13 +62,17 @@ def main() -> int:
     parser.add_argument("--list-tasks", action="store_true", help="list persisted task summaries")
     parser.add_argument("--task-id", help="inspect one persisted task by ID")
     parser.add_argument(
-        "--list-agent-results", action="store_true", help="list safe metadata for stored agent results"
+        "--list-agent-results",
+        action="store_true",
+        help="list safe metadata for stored agent results",
     )
     parser.add_argument("--result-task-id", help="filter stored results by task ID")
     parser.add_argument("--result-role-id", help="filter stored results by agent role ID")
     parser.add_argument("--result-step-id", help="filter stored results by plan step ID")
     parser.add_argument(
-        "--result-file", type=Path, default=Path(".botai/results.jsonl"),
+        "--result-file",
+        type=Path,
+        default=Path(".botai/results.jsonl"),
         help="path to the local result JSONL file (default: .botai/results.jsonl)",
     )
     parser.add_argument(
