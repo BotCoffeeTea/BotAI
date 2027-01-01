@@ -27,6 +27,7 @@ class Scheduler:
         self._executor: ThreadPoolExecutor | None = None
         self._closed = False
         self._shutdown_complete = Event()
+        self._shutdown_error: BaseException | None = None
 
     @classmethod
     def from_policy(cls, policy: dict[str, Any]) -> Scheduler:
@@ -90,11 +91,16 @@ class Scheduler:
 
         if wait_for_shutdown:
             self._shutdown_complete.wait()
+            if self._shutdown_error is not None:
+                raise self._shutdown_error
             return
 
         try:
             if executor is not None:
                 executor.shutdown(wait=True)
+        except BaseException as error:
+            self._shutdown_error = error
+            raise
         finally:
             self._shutdown_complete.set()
 
