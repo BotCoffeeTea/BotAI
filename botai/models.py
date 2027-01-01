@@ -91,7 +91,10 @@ def _validate_aware_timestamp(value: str, field_name: str) -> None:
 
 
 def validate_plan(steps: tuple[PlanStep, ...]) -> None:
-    """Reject duplicate IDs, missing dependencies, and dependency cycles."""
+    """Reject malformed step collections, duplicate IDs, missing dependencies, and cycles."""
+    if not isinstance(steps, tuple) or any(not isinstance(step, PlanStep) for step in steps):
+        raise ValueError("plan steps must be a tuple of PlanStep objects")
+
     by_id = {step.id: step for step in steps}
     if len(by_id) != len(steps):
         raise ValueError("plan step IDs must be unique")
@@ -99,6 +102,7 @@ def validate_plan(steps: tuple[PlanStep, ...]) -> None:
         missing = set(step.depends_on) - by_id.keys()
         if missing:
             raise ValueError(f"step {step.id} has unknown dependencies: {sorted(missing)}")
+
     visiting: set[str] = set()
     visited: set[str] = set()
 
