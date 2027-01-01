@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import uuid
+import weakref
 from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from typing import Any
 
 from botai.models import TaskAgentResult
 
-_PATH_LOCKS: dict[Path, Any] = {}
+_PATH_LOCKS: weakref.WeakValueDictionary[Path, Any] = weakref.WeakValueDictionary()
 _PATH_LOCKS_GUARD = threading.Lock()
 
 
