@@ -1,6 +1,7 @@
 """Tests for explicit task-agent result persistence."""
 
 import gc
+import os
 import json
 import weakref
 from concurrent.futures import ThreadPoolExecutor
@@ -328,7 +329,9 @@ def test_result_store_releases_unused_path_lock(tmp_path) -> None:
 
 
 
-@pytest.mark.skipif(__import__("os").name == "nt", reason="symlink creation may require Windows privileges")
+@pytest.mark.skipif(
+    os.name == "nt", reason="symlink creation may require Windows privileges"
+)
 def test_append_through_symlink_uses_and_preserves_target(tmp_path) -> None:
     target = tmp_path / "results.jsonl"
     alias = tmp_path / "results-alias.jsonl"
