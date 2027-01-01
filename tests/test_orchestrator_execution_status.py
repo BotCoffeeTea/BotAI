@@ -7,6 +7,7 @@ import pytest
 from botai.models import ExecutionPlan, PlanStep, Task
 from botai.orchestrator import Orchestrator
 from botai.registry import AgentRegistry
+from botai.scheduler import Scheduler
 from botai.state import StateStore
 
 
@@ -58,3 +59,46 @@ def test_execution_respects_task_status_and_resume_flag(
             record = orchestrator.get_task_record("status-guard")
             assert record["task"]["status"] == initial_status
             assert executed == []
+
+
+def test_task_recovers_after_scheduler_rejects_submission(tmp_path) -> None:
+    state = StateStore(tmp_path / "state.json")
+    scheduler = Scheduler(max_workers=1)
+    scheduler.close()
+
+    with Orchestrator(AgentRegistry(), state, scheduler=scheduler) as orchestrator:
+        orchestrator.enqueue(
+            Task("scheduler-recovery", "Recover after scheduler failure"),
+            ExecutionPlan(
+                "scheduler-recovery",
+                (PlanStep("step-1", "Run after recovery"),),
+            ),
+        )
+        executed: list[str] = []
+
+        with pytest.raises(RuntimeError, match="scheduler is closed"):
+            orchestrator.execute_task(
+                "scheduler-recovery",
+                lambda step: executed.append(step.id),
+            )
+
+        failed = orchestrator.get_task_record("scheduler-recovery")
+        assert failed["task"]["status"] == "failed"
+        assert failed["execution"]["failed_step"] is None
+        assert failed["execution"]["error_type"] == "RuntimeError"
+        assert failed["execution"]["attempts"] == 1
+        assert failed["execution"]["completed_steps"] == []
+        assert executed == []
+
+    with Orchestrator(AgentRegistry(), state) as recovered:
+        recovered.execute_task(
+            "scheduler-recovery",
+            lambda step: executed.append(step.id),
+            resume=True,
+        )
+
+        completed = recovered.get_task_record("scheduler-recovery")
+        assert completed["task"]["status"] == "completed"
+        assert completed["execution"]["completed_steps"] == ["step-1"]
+        assert completed["execution"]["attempts"] == 2
+        assert executed == ["step-1"]
