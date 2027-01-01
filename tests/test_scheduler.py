@@ -261,3 +261,31 @@ def test_concurrent_close_calls_receive_executor_shutdown_error() -> None:
     assert len(errors) == 2
     assert all(isinstance(error, RuntimeError) for error in errors)
     assert all(str(error) == "executor shutdown failed" for error in errors)
+
+
+def test_scheduler_map_cancels_pending_futures_when_one_item_fails() -> None:
+    failed: Future[int] = Future()
+    pending: Future[int] = Future()
+
+    class ControlledExecutor:
+        def __init__(self) -> None:
+            self.submissions = 0
+
+        def submit(self, function, *args, **kwargs):
+            self.submissions += 1
+            if self.submissions == 1:
+                failed.set_exception(RuntimeError("task failed"))
+                return failed
+            return pending
+
+        def shutdown(self, wait: bool = True) -> None:
+            return None
+
+    scheduler = Scheduler(max_workers=2)
+    scheduler._executor = ControlledExecutor()  # type: ignore[assignment]
+
+    with pytest.raises(RuntimeError, match="task failed"):
+        scheduler.map(lambda value: value, [1, 2])
+
+    assert pending.cancelled()
+    scheduler.close()

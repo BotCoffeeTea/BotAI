@@ -43,21 +43,7 @@ class Scheduler:
         next_index = 0
         exhausted = False
 
-        while len(pending) < self.max_workers and not exhausted:
-            try:
-                item = next(iterator)
-            except StopIteration:
-                exhausted = True
-                break
-            pending[self.submit(function, item)] = next_index
-            next_index += 1
-
-        while pending:
-            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
-            for future in finished:
-                index = pending.pop(future)
-                completed[index] = future.result()
-
+        try:
             while len(pending) < self.max_workers and not exhausted:
                 try:
                     item = next(iterator)
@@ -66,6 +52,27 @@ class Scheduler:
                     break
                 pending[self.submit(function, item)] = next_index
                 next_index += 1
+
+            while pending:
+                finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    index = pending[future]
+                    result = future.result()
+                    pending.pop(future)
+                    completed[index] = result
+
+                while len(pending) < self.max_workers and not exhausted:
+                    try:
+                        item = next(iterator)
+                    except StopIteration:
+                        exhausted = True
+                        break
+                    pending[self.submit(function, item)] = next_index
+                    next_index += 1
+        except BaseException:
+            for future in pending:
+                future.cancel()
+            raise
 
         return [completed[index] for index in range(next_index)]
 
