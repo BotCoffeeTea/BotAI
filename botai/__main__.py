@@ -17,6 +17,17 @@ from botai.result_store import TaskAgentResultStore
 from botai.state import StateStore
 
 
+def _positive_int(value: str) -> int:
+    """Parse a positive integer for bounded CLI result inspection."""
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
 def _task_summary(task_id: str, record: Any) -> dict[str, Any]:
     """Return a safe summary even when persisted task data is malformed."""
     if not isinstance(record, dict):
@@ -70,6 +81,12 @@ def main() -> int:
     parser.add_argument("--result-role-id", help="filter stored results by agent role ID")
     parser.add_argument("--result-step-id", help="filter stored results by plan step ID")
     parser.add_argument(
+        "--result-limit",
+        type=_positive_int,
+        default=100,
+        help="maximum number of newest matching results to show (default: 100)",
+    )
+    parser.add_argument(
         "--result-file",
         type=Path,
         default=Path(".botai/results.jsonl"),
@@ -98,6 +115,7 @@ def main() -> int:
                 task_id=args.result_task_id,
                 role_id=args.result_role_id,
                 step_id=args.result_step_id,
+                limit=args.result_limit,
             )
         except (OSError, UnicodeError, ValueError) as exc:
             parser.error(f"cannot read result file: {exc}")

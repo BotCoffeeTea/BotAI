@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -84,11 +85,15 @@ class TaskAgentResultStore:
         task_id: str | None = None,
         role_id: str | None = None,
         step_id: str | None = None,
+        limit: int | None = None,
     ) -> tuple[dict[str, Any], ...]:
-        """Read and validate all records, optionally filtering by result identifiers."""
+        """Read validated records, optionally filtering and retaining the newest limit."""
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise ValueError("limit must be a positive integer or None")
         if not self.path.exists():
             return ()
-        records: list[dict[str, Any]] = []
+        records: list[dict[str, Any]] | deque[dict[str, Any]]
+        records = [] if limit is None else deque(maxlen=limit)
         try:
             with self.path.open("r", encoding="utf-8") as stream:
                 for line_number, line in enumerate(stream, start=1):
