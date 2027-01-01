@@ -37,7 +37,9 @@ def test_runtime_invokes_enabled_role_with_role_context():
 
 def test_runtime_rejects_disabled_role_without_inference():
     called = []
-    runtime = AgentRuntime(make_registry(enabled=False), lambda prompt: called.append(prompt) or "x")
+    runtime = AgentRuntime(
+        make_registry(enabled=False), lambda prompt: called.append(prompt) or "x"
+    )
 
     with pytest.raises(ValueError, match="disabled"):
         runtime.run("planner", "Do work")
