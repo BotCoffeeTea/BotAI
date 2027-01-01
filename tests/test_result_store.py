@@ -1,6 +1,7 @@
 """Tests for explicit task-agent result persistence."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -249,3 +250,38 @@ def test_rejects_duplicate_keys_inside_nested_result(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="line 1"):
         store.list()
+
+
+
+def test_concurrent_idempotent_appends_from_separate_store_instances(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+
+    def append_same_result(_: int) -> dict:
+        return TaskAgentResultStore(path).append(
+            make_result(), idempotency_key="concurrent-attempt"
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        saved_records = list(executor.map(append_same_result, range(32)))
+
+    assert all(record == saved_records[0] for record in saved_records)
+    assert TaskAgentResultStore(path).list() == (saved_records[0],)
+
+
+def test_concurrent_appends_preserve_all_jsonl_records(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+
+    def append_distinct_result(index: int) -> None:
+        TaskAgentResultStore(path).append(
+            TaskAgentResult("task-1", "engineer", f"step-{index}", f"response-{index}")
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        list(executor.map(append_distinct_result, range(32)))
+
+    records = TaskAgentResultStore(path).list()
+
+    assert len(records) == 32
+    assert {record["result"]["step_id"] for record in records} == {
+        f"step-{index}" for index in range(32)
+    }
