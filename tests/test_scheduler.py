@@ -342,3 +342,25 @@ def test_scheduler_submit_bounds_unfinished_work_across_callers() -> None:
     assert len(submitted) == 1
     assert submitted[0].result() == "third"
     scheduler.close()
+
+
+
+def test_scheduler_rejects_closed_submit_without_waiting_for_capacity() -> None:
+    pending: Future[str] = Future()
+
+    class ControlledExecutor:
+        def submit(self, function, *args, **kwargs):
+            return pending
+
+        def shutdown(self, wait: bool = True) -> None:
+            return None
+
+    scheduler = Scheduler(max_workers=1)
+    scheduler._executor = ControlledExecutor()  # type: ignore[assignment]
+    scheduler.submit(lambda: "pending")
+    scheduler.close()
+
+    with pytest.raises(RuntimeError, match="scheduler is closed"):
+        scheduler.submit(lambda: "never submitted")
+
+    pending.cancel()

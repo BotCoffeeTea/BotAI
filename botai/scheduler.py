@@ -79,6 +79,9 @@ class Scheduler:
 
     def submit(self, function: Callable[..., R], *args: object, **kwargs: object) -> Future[R]:
         """Submit work without exceeding the scheduler-wide unfinished-work limit."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("scheduler is closed")
         self._submission_slots.acquire()
         try:
             with self._lock:
