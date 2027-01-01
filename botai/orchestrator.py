@@ -7,7 +7,7 @@ from dataclasses import asdict
 from typing import Any
 
 from botai.agent_runtime import AgentRuntime
-from botai.models import ExecutionPlan, PlanStep, Task, TaskStatus
+from botai.models import ExecutionPlan, PlanStep, Task, TaskAgentResult, TaskStatus
 from botai.provider import GuardedProvider, ProviderAccessError
 from botai.registry import AgentRegistry
 from botai.scheduler import Scheduler
@@ -139,13 +139,10 @@ class Orchestrator:
         """Run one enabled specialist role through the guarded provider path."""
         return self.agent_runtime.run(role_id, task_prompt)
 
-    def run_task_agent(self, task_id: str, role_id: str, step_id: str) -> str:
-        """Request a role-scoped recommendation for one step in an enqueued task.
-
-        This method performs inference only. It does not execute the step, apply
-        code changes, or mark the step complete; callers must review and handle
-        the returned text under their own permission and quality gates.
-        """
+    def run_task_agent_result(
+        self, task_id: str, role_id: str, step_id: str
+    ) -> TaskAgentResult:
+        """Return validated metadata and text for one task-step inference."""
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValueError("task_id must be a non-empty string")
         if not isinstance(role_id, str) or not role_id.strip():
@@ -164,11 +161,7 @@ class Orchestrator:
             raise ValueError(f"agent role is not assigned to task: {role_id}")
 
         selected_step = next(
-            (
-                item
-                for item in record["plan"]["steps"]
-                if item["id"] == step_id
-            ),
+            (item for item in record["plan"]["steps"] if item["id"] == step_id),
             None,
         )
         if selected_step is None:
@@ -182,7 +175,12 @@ class Orchestrator:
             "Provide a recommendation and verification criteria for this step. "
             "Do not claim to have executed it or changed any files."
         )
-        return self.run_agent(role_id, prompt)
+        response = self.run_agent(role_id, prompt)
+        return TaskAgentResult(task_id, role_id, step_id, response)
+
+    def run_task_agent(self, task_id: str, role_id: str, step_id: str) -> str:
+        """Return the response text, preserving the original string API."""
+        return self.run_task_agent_result(task_id, role_id, step_id).response
 
     def execute_task(
         self,

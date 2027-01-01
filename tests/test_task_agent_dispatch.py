@@ -2,7 +2,7 @@
 
 import pytest
 
-from botai.models import ExecutionPlan, PlanStep, Task
+from botai.models import ExecutionPlan, PlanStep, Task, TaskAgentResult
 from botai.orchestrator import Orchestrator
 from botai.provider import GuardedProvider, ProviderStatus
 from botai.registry import AgentRegistry, AgentRole
@@ -91,3 +91,32 @@ def test_run_task_agent_respects_disabled_role(tmp_path) -> None:
         orchestrator.run_task_agent("task-1", "engineer", "step-1")
 
     assert adapter.prompts == []
+
+
+def test_run_task_agent_result_includes_validated_context_and_timestamp(tmp_path) -> None:
+    orchestrator, adapter = build_orchestrator(tmp_path)
+
+    result = orchestrator.run_task_agent_result("task-1", "engineer", "step-1")
+
+    assert isinstance(result, TaskAgentResult)
+    assert result.task_id == "task-1"
+    assert result.role_id == "engineer"
+    assert result.step_id == "step-1"
+    assert result.response == "Recommendation with verification criteria."
+    assert result.generated_at.endswith("+00:00") or result.generated_at.endswith("Z")
+    assert len(adapter.prompts) == 1
+
+
+def test_run_task_agent_preserves_string_return_type(tmp_path) -> None:
+    orchestrator, _ = build_orchestrator(tmp_path)
+
+    result = orchestrator.run_task_agent("task-1", "engineer", "step-1")
+
+    assert isinstance(result, str)
+
+
+def test_task_agent_result_rejects_invalid_fields() -> None:
+    with pytest.raises(ValueError, match="response"):
+        TaskAgentResult("task-1", "engineer", "step-1", "  ")
+    with pytest.raises(ValueError, match="timezone-aware"):
+        TaskAgentResult("task-1", "engineer", "step-1", "Valid response", "2027-01-01T00:00:00")
