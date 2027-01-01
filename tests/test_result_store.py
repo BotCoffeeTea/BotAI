@@ -133,3 +133,27 @@ def test_record_schema_contract(tmp_path) -> None:
         "schema_version", "record_id", "idempotency_key", "stored_at", "result"
     }
     assert schema["properties"]["schema_version"]["const"] == 1
+
+
+def test_list_metadata_excludes_generated_response_text(tmp_path) -> None:
+    store = TaskAgentResultStore(tmp_path / "results.jsonl")
+    saved = store.append(
+        make_result("private response must not escape metadata inspection"),
+        idempotency_key="metadata-test",
+    )
+
+    metadata = store.list_metadata(record_id=saved["record_id"])
+
+    assert metadata == (
+        {
+            "record_id": saved["record_id"],
+            "task_id": "task-1",
+            "role_id": "engineer",
+            "step_id": "step-1",
+            "generated_at": "2027-01-01T00:00:00+00:00",
+            "stored_at": saved["stored_at"],
+            "idempotency_key_present": True,
+        },
+    )
+    assert "response" not in metadata[0]
+    assert "private response" not in repr(metadata)
