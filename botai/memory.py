@@ -12,6 +12,25 @@ def _reject_nonstandard_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON constant: {value}")
 
 
+def _validate_string_object_keys(value: Any, seen: set[int] | None = None) -> None:
+    """Reject non-string keys before JSON encoding can coerce them."""
+    if seen is None:
+        seen = set()
+    if isinstance(value, (dict, list, tuple)):
+        identity = id(value)
+        if identity in seen:
+            return
+        seen.add(identity)
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            if not isinstance(key, str):
+                raise ValueError("memory payload object keys must be strings")
+            _validate_string_object_keys(nested, seen)
+    elif isinstance(value, (list, tuple)):
+        for nested in value:
+            _validate_string_object_keys(nested, seen)
+
+
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """Reject ambiguous JSON objects containing repeated keys."""
     result: dict[str, Any] = {}
@@ -33,6 +52,7 @@ class PersistentMemory:
             raise ValueError("event_type must be a non-empty string")
         if not isinstance(payload, dict):
             raise ValueError("payload must be an object")
+        _validate_string_object_keys(payload)
         record = {
             "timestamp": datetime.now(UTC).isoformat(),
             "event_type": event_type,
