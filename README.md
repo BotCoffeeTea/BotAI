@@ -4,9 +4,9 @@
 
 ## Implementation status
 
-**Foundation phases 0–6 are implemented and merged.** The repository currently provides deterministic orchestration primitives, task and agent-role models, bounded parallel execution, isolated local workspaces, candidate comparison, quality/release gates, local JSONL event memory, and evidence-based evolution recommendations.
+**Foundation phases 0–6 are implemented and merged.** The repository provides deterministic orchestration primitives, task and agent-role models, bounded parallel execution, isolated local workspaces, candidate comparison, quality/release gates, local JSONL event memory, evidence-based evolution recommendations, and a guarded single-agent runtime.
 
-This is a framework foundation, not yet a complete autonomous AI runtime. It does not currently connect to an LLM provider, autonomously interpret arbitrary requests, dispatch 24 independent model agents, create GitHub branches or pull requests by itself, or deploy software. The 24 specialist roles are validated definitions and are disabled by default. External integrations and a separately verified free-provider adapter are still required.
+The orchestrator can invoke one explicitly enabled role through the free-only provider guard when an application supplies a configured provider. No provider is configured automatically, and live inference remains opt-in. BotAI does not yet autonomously interpret arbitrary requests, dispatch 24 independent model agents, create GitHub branches or pull requests by itself, or deploy software. The 24 specialist roles are validated definitions and are disabled by default.
 
 ## Design commitments
 
