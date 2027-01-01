@@ -81,7 +81,7 @@ class StateStore:
                         sort_keys=True,
                         allow_nan=False,
                     )
-                    stream.write("\\n")
+                    stream.write("\n")
                     stream.flush()
                     os.fsync(stream.fileno())
                 os.replace(temporary_name, self.path)
