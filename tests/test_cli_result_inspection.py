@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from botai.__main__ import main
 from botai.models import TaskAgentResult
 from botai.result_store import TaskAgentResultStore
@@ -69,3 +71,42 @@ def test_cli_missing_result_file_returns_empty_list(tmp_path, monkeypatch, capsy
 
     assert main() == 0
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_cli_filters_by_exact_result_record_id(tmp_path, monkeypatch, capsys) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    selected = store.append(
+        TaskAgentResult("task-1", "engineer", "step-1", "selected private response")
+    )
+    store.append(
+        TaskAgentResult("task-2", "auditor", "step-2", "unselected private response")
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["botai", "--result-file", str(path), "--result-id", selected["record_id"]],
+    )
+
+    assert main() == 0
+    output = capsys.readouterr().out
+    records = json.loads(output)
+
+    assert len(records) == 1
+    assert records[0]["record_id"] == selected["record_id"]
+    assert records[0]["task_id"] == "task-1"
+    assert "selected private response" not in output
+    assert "unselected private response" not in output
+
+
+def test_cli_result_limit_rejects_zero(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "results.jsonl"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["botai", "--list-agent-results", "--result-file", str(path), "--result-limit", "0"],
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
