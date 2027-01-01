@@ -99,6 +99,20 @@ def test_limit_returns_newest_matching_records_in_file_order(tmp_path) -> None:
     assert [record["result"]["step_id"] for record in records] == ["step-3", "step-4"]
 
 
+def test_limit_does_not_hide_corrupt_older_records(tmp_path) -> None:
+    path = tmp_path / "results.jsonl"
+    store = TaskAgentResultStore(path)
+    store.append(make_result("older"))
+    store.append(make_result("newest"))
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("{invalid json}\n" + lines[1] + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="line 1"):
+        store.list(limit=1)
+    with pytest.raises(ValueError, match="line 1"):
+        store.list_metadata(limit=1)
+
+
 @pytest.mark.parametrize("limit", [0, -1, True, 1.5])
 def test_limit_must_be_positive_integer(tmp_path, limit) -> None:
     store = TaskAgentResultStore(tmp_path / "results.jsonl")
