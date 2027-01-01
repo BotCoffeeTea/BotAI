@@ -289,3 +289,24 @@ def test_memory_concurrent_appends_preserve_all_jsonl_records(tmp_path) -> None:
     assert {record["payload"]["task_id"] for record in records} == {
         f"task-{index}" for index in range(64)
     }
+
+
+def test_memory_concurrent_reads_and_appends_remain_valid(tmp_path) -> None:
+    path = tmp_path / "events.jsonl"
+    memory = PersistentMemory(path)
+    memory.append("task.started", {"index": -1})
+
+    def append_event(index: int) -> None:
+        PersistentMemory(path).append("task.completed", {"index": index})
+
+    def read_events(_: int) -> None:
+        records = PersistentMemory(path).read_all()
+        assert all(isinstance(record["payload"], dict) for record in records)
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        writers = [executor.submit(append_event, index) for index in range(64)]
+        readers = [executor.submit(read_events, index) for index in range(64)]
+        for future in writers + readers:
+            future.result()
+
+    assert len(memory.read_all()) == 65
