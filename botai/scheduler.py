@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock
@@ -42,9 +43,27 @@ class Scheduler:
             return self._executor
 
     def map(self, function: Callable[[T], R], items: Iterable[T]) -> list[R]:
-        """Submit a batch through the shared bounded executor, preserving input order."""
-        futures = [self.submit(function, item) for item in items]
-        return [future.result() for future in futures]
+        """Map in input order while bounding queued and running submissions."""
+        iterator = iter(items)
+        pending: deque[Future[R]] = deque()
+        results: list[R] = []
+
+        for _ in range(self.max_workers):
+            try:
+                item = next(iterator)
+            except StopIteration:
+                break
+            pending.append(self.submit(function, item))
+
+        while pending:
+            results.append(pending.popleft().result())
+            try:
+                item = next(iterator)
+            except StopIteration:
+                continue
+            pending.append(self.submit(function, item))
+
+        return results
 
     def submit(self, function: Callable[..., R], *args: object, **kwargs: object) -> Future[R]:
         """Submit work to the scheduler's shared executor."""

@@ -1,6 +1,6 @@
 """Scheduler lifecycle and global concurrency regression tests."""
 
-from threading import Event, Lock
+from threading import Event, Lock, Thread
 
 import pytest
 
@@ -39,6 +39,42 @@ def test_scheduler_submit_shares_global_worker_limit() -> None:
 def test_scheduler_map_preserves_order() -> None:
     with Scheduler(max_workers=2) as scheduler:
         assert scheduler.map(lambda value: value * 2, [3, 1, 2]) == [6, 2, 4]
+
+
+def test_scheduler_map_bounds_pending_submissions() -> None:
+    scheduler = Scheduler(max_workers=2)
+    release = Event()
+    started = Event()
+    consumed = 0
+    lock = Lock()
+    results: list[list[int]] = []
+
+    def items():
+        nonlocal consumed
+        for value in range(10):
+            with lock:
+                consumed += 1
+            yield value
+
+    def work(value: int) -> int:
+        if value == 1:
+            started.set()
+        release.wait(timeout=3)
+        return value
+
+    worker = Thread(target=lambda: results.append(scheduler.map(work, items())))
+    worker.start()
+    try:
+        assert started.wait(timeout=3)
+        with lock:
+            assert consumed == 2
+    finally:
+        release.set()
+        worker.join(timeout=3)
+        scheduler.close()
+
+    assert not worker.is_alive()
+    assert results == [list(range(10))]
 
 
 def test_scheduler_close_is_idempotent() -> None:
