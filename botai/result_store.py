@@ -10,8 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from botai.models import TaskAgentResult
 from botai.interprocess_lock import interprocess_lock
+from botai.models import TaskAgentResult
 from botai.path_locks import lock_for_path
 
 _ENVELOPE_FIELDS = {
