@@ -2,11 +2,11 @@
 
 ## Status
 
-Proposed design only. This document does not enable persistence or change runtime behavior.
+Implemented local JSONL store with explicit orchestrator integration. Persistence remains opt-in and does not occur during inference.
 
 ## Context
 
-`TaskAgentResult` currently validates one task-step inference result and supports strict dictionary serialization. The orchestrator returns the result to its caller but does not persist it. BotAI already has two distinct persistence primitives:
+`TaskAgentResult` currently validates one task-step inference result and supports strict dictionary serialization. The orchestrator returns the result to its caller and does not persist it unless the caller explicitly invokes a persistence method. BotAI already has two distinct persistence primitives:
 
 - `StateStore`: crash-safe replacement of the task execution state JSON document.
 - `PersistentMemory`: append-only local JSONL records for orchestration events.
@@ -36,6 +36,8 @@ Add a dedicated result-store abstraction rather than coupling the orchestrator d
 
 - `TaskAgentResultStore.append(result, *, idempotency_key=None)`
 - `TaskAgentResultStore.list(task_id=None, role_id=None, step_id=None)`
+- `Orchestrator.persist_task_agent_result(result, *, idempotency_key=None)` when a `TaskAgentResultStore` is explicitly injected.
+- `Orchestrator.list_task_agent_results(task_id=None, role_id=None, step_id=None)` when a store is injected.
 
 The first implementation should be a local append-only JSONL store. Persistence is invoked explicitly by the caller or through a separately named opt-in orchestrator method. Existing `run_task_agent_result(...)` remains inference-only and must not write implicitly.
 
@@ -83,15 +85,8 @@ Result text is model output and must be treated as untrusted, potentially sensit
 7. Verify the store does not modify task status, completed steps, or execution attempts.
 8. Verify no provider calls or paid fallback are introduced by persistence.
 
-## Implementation sequence
+## Implementation status and operational limits
 
-1. Approve this contract and decide the default runtime path and retention policy.
-2. Add the envelope schema and focused store tests.
-3. Implement the local JSONL store behind a small interface.
-4. Add explicit opt-in wiring without changing existing method defaults.
-5. Update operations and security documentation.
-6. Run lint, policy validation, and the complete test suite before merging.
+The version-1 envelope schema, local JSONL store, validation tests, and explicit orchestrator wiring are implemented. Injecting a store does not cause inference methods to persist automatically; callers must invoke `persist_task_agent_result` with a validated result. Without an injected store, persistence and listing methods fail clearly.
 
-## Decision required before runtime implementation
-
-The design intentionally leaves the default retention period and the exact caller-facing opt-in method undecided. These must be settled before implementation; no implicit persistence should be introduced.
+There is no default retention period or automatic deletion policy. The caller owns the storage path, backup, access controls, and retention/deletion process. JSONL is plaintext and is not encrypted. Idempotency scans are linear in record count and do not provide multi-process transactional guarantees. Keep runtime files outside source control, and do not persist secrets or sensitive personal data.
