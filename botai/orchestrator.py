@@ -78,6 +78,10 @@ class Orchestrator:
             raise ValueError("task record execution must be an object")
         if task.get("id") != task_id or plan.get("task_id") != task_id:
             raise ValueError("task record IDs do not match")
+        if not isinstance(task.get("title"), str) or not task["title"].strip():
+            raise ValueError("task title must be a non-empty string")
+        if not isinstance(task.get("description"), str):
+            raise ValueError("task description must be a string")
         if not isinstance(task.get("status"), str):
             raise ValueError("task status must be a string")
         raw_steps = plan.get("steps")
