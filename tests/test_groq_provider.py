@@ -1,8 +1,8 @@
 """Tests for the opt-in Groq adapter without network access."""
 
 import json
-from io import BytesIO
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from threading import Lock
 from urllib.error import HTTPError
 
