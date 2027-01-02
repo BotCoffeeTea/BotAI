@@ -12,12 +12,15 @@ from botai.quality import Finding, Severity
         ("id", 1),
         ("id", ""),
         ("id", " "),
+        ("id", "\\t\\n"),
         ("title", None),
         ("title", 1),
         ("title", ""),
+        ("title", "\\t\\n"),
         ("source", None),
         ("source", 1),
         ("source", ""),
+        ("source", "\\t\\n"),
     ],
 )
 def test_finding_rejects_invalid_required_string_fields(field: str, value: object) -> None:
@@ -33,7 +36,7 @@ def test_finding_rejects_non_severity_values(severity: object) -> None:
         Finding("finding-1", "Issue", severity)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("path", ["", " ", 1, [], {}])
+@pytest.mark.parametrize("path", ["", " ", "\\t", 1, [], {}])
 def test_finding_rejects_invalid_optional_paths(path: object) -> None:
     with pytest.raises(ValueError, match="path"):
         Finding("finding-1", "Issue", Severity.LOW, path=path)  # type: ignore[arg-type]
