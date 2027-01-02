@@ -2,7 +2,7 @@
 
 import pytest
 
-from botai.audit import AdversarialAuditor
+from botai.audit import AdversarialAuditor, AuditReport
 from botai.quality import Finding, QualityGate, Severity
 from botai.repair import BoundedRepairLoop
 
@@ -47,6 +47,16 @@ def test_adversarial_auditor_produces_blocked_report() -> None:
     )
     assert not report.result.passed
     assert report.summary.startswith("BLOCKED:")
+
+
+@pytest.mark.parametrize("subject", [None, 1, "", "   "])
+def test_audit_report_rejects_invalid_subject(subject) -> None:
+    result = QualityGate().evaluate(
+        (), tests_passed=True, security_scan_passed=True
+    )
+
+    with pytest.raises(ValueError, match="audit subject"):
+        AuditReport(subject, result)
 
 
 def test_repair_loop_stops_when_gate_passes() -> None:
