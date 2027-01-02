@@ -2,32 +2,38 @@
 
 ## Budget policy
 
-Read `policies/budget-policy.json` before every provider-related change. The currently documented policy is:
-- `max_calls_per_run: 20`
-- `max_retries: 0`
-- `paid_fallback: false`
-- Stop when free quota is exhausted.
+Read `policies/budget-policy.json` before every provider-related or execution-budget change. Current limits are:
+- Budget mode: `free_only`; paid services, billing activation and larger paid runners are disabled.
+- `max_parallel_tasks: 4` (policy ceiling, not the default Orchestrator worker count).
+- `max_task_runtime_minutes: 30`.
+- `max_repair_attempts: 3`.
+- `max_evolution_cycles: 5`.
+- `max_calls_per_run: 20`.
+- `max_retries: 0`.
+- `paid_fallback: false`.
+- Stop when free quota is exhausted or free access cannot be verified.
 
 The JSON policy file is authoritative. If its values differ from this reference, follow the current file and update this reference in the same change.
 
 Never:
 - Enable paid fallback.
 - Add automatic billing or paid-provider switching.
-- Retry indefinitely.
+- Retry provider calls automatically while `max_retries` is zero.
+- Exceed concurrency, runtime, repair or evolution bounds.
 - Hide quota exhaustion from the caller.
 - Claim that local call caps guarantee provider-side free quota.
 
 ## Permissions
 
-Read `policies/permissions-policy.json` before changing access or automation. Require explicit operator approval for:
+Read `policies/permissions-policy.json` before changing access or automation. Require explicit owner/operator approval for:
 - Secrets or credentials changes.
 - Billing/account plan changes.
 - Repository permissions, branch protection or GitHub App access.
-- Production resource mutation.
-- Publishing, deployment, release or destructive operations.
-- Merging a PR into Main.
+- Production resource mutation or destructive operations.
+- Publishing a release or deploying.
+- Merging a PR into `Main`.
 
-A user's authorization to edit/push a feature branch is not authorization to merge or deploy.
+Feature-branch edits/pushes and opening PRs do not grant merge, release or deployment authority. The default GitHub Actions token remains read-only; repository write actions must use an explicitly authorized mechanism.
 
 ## Secrets and data
 
