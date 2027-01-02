@@ -13,9 +13,12 @@ import sys
 from pathlib import Path
 
 PLATFORM_DIRS = {
-    "codex": Path(".agents/skills"),
-    "claude": Path(".claude/skills"),
-    "cursor": Path(".cursor/skills"),
+    "codex": [Path(".agents/skills")],
+    "claude": [Path(".claude/skills")],
+    "cursor": [Path(".cursor/skills")],
+    "copilot": [Path(".github/skills")],
+    "gemini": [Path(".gemini/skills")],
+    "opencode": [Path(".opencode/skills")],
 }
 FRONTMATTER = re.compile(r"\A---\s*\n(?P<meta>.*?)\n---\s*(?:\n|$)", re.DOTALL)
 
@@ -100,11 +103,13 @@ def install(
     skills = discover_skills(source)
     results: dict[str, dict[str, str]] = {}
     for platform in platforms:
-        target_root = project / PLATFORM_DIRS[platform]
-        for skill in skills:
-            results.setdefault(platform, {})[skill.name] = copy_skill(
-                skill, target_root / skill.name, overwrite=overwrite, dry_run=dry_run
-            )
+        for target_root_relative in PLATFORM_DIRS[platform]:
+            target_root = project / target_root_relative
+            for skill in skills:
+                key = str(target_root_relative / skill.name)
+                results.setdefault(platform, {})[key] = copy_skill(
+                    skill, target_root / skill.name, overwrite=overwrite, dry_run=dry_run
+                )
     return results
 
 
