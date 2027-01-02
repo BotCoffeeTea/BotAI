@@ -37,5 +37,5 @@ jobs:
         run: ruff check .
       - name: Validate policy
         run: python -m botai --check-policy
-      - name: Test
-        run: pytest
+      - name: Test with coverage measurement
+        run: pytest --cov=botai --cov-report=term-missing --cov-report=xml
