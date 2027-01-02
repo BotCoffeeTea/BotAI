@@ -551,6 +551,25 @@ Không nên xem các hạng mục trên là đã hoàn thành chỉ vì reposito
 
 ---
 
+## Bộ kỹ năng cho AI agent (SKILL.md)
+
+Repository cung cấp bộ skill để AI agent có thể tiếp nhận nhiệm vụ và triển khai thay đổi theo đúng kiến trúc, quy trình kiểm thử và giới hạn an toàn của BotAI:
+
+- `skills/botai-implementation/SKILL.md`: skill chính, mô tả vai trò, quy trình bắt đầu nhiệm vụ, kiến trúc, quy tắc triển khai, kiểm thử, PR và tiêu chí hoàn thành.
+- `skills/botai-implementation/references/architecture.md`: bản đồ kiến trúc và ranh giới trách nhiệm của từng thành phần.
+- `skills/botai-implementation/references/implementation-playbook.md`: playbook triển khai bug fix, feature, refactor, kiểm thử, xử lý CI và báo cáo.
+- `skills/botai-implementation/references/guardrails.md`: quy tắc free-only, ngân sách, secrets, permissions và thao tác cần phê duyệt.
+
+### Cách giao việc cho AI
+
+1. Mở repository và cung cấp cho AI nội dung `skills/botai-implementation/SKILL.md`.
+2. Yêu cầu AI đọc các file reference liên quan trước khi sửa code.
+3. Giao nhiệm vụ kèm kết quả mong muốn và tiêu chí chấp nhận.
+4. Yêu cầu AI kiểm tra mã nguồn hiện tại, tạo feature branch, triển khai, bổ sung test và mở PR.
+5. Chỉ chấp nhận kết quả khi CI xanh trên đúng commit mới nhất; việc merge/deploy vẫn cần phê duyệt riêng.
+
+Skill này hướng dẫn AI triển khai dựa trên framework hiện có. Nó không tự biến BotAI thành một hệ thống agent tự trị hoàn chỉnh và không cấp thêm quyền truy cập, provider, quota hoặc quyền merge.
+
 ## 8. Tài liệu kỹ thuật liên quan
 
 - [Kiến trúc](docs/ARCHITECTURE.md)
