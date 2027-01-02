@@ -40,13 +40,27 @@ class QualityGate:
     """Fail closed on high/critical findings or failed required checks."""
 
     def __init__(self, *, block_on: tuple[Severity, ...] = (Severity.HIGH, Severity.CRITICAL)):
-        if not block_on:
-            raise ValueError("block_on must contain at least one severity")
+        if (
+            not isinstance(block_on, tuple)
+            or not block_on
+            or not all(isinstance(item, Severity) for item in block_on)
+        ):
+            raise ValueError("block_on must be a non-empty tuple of Severity values")
+        if len(set(block_on)) != len(block_on):
+            raise ValueError("block_on severity values must be unique")
         self.block_on = frozenset(block_on)
 
     def evaluate(
         self, findings: tuple[Finding, ...], *, tests_passed: bool, security_scan_passed: bool
     ) -> QualityResult:
+        if not isinstance(findings, tuple) or not all(
+            isinstance(item, Finding) for item in findings
+        ):
+            raise ValueError("findings must be a tuple of Finding instances")
+        if type(tests_passed) is not bool:
+            raise ValueError("tests_passed must be a boolean")
+        if type(security_scan_passed) is not bool:
+            raise ValueError("security_scan_passed must be a boolean")
         if len({item.id for item in findings}) != len(findings):
             raise ValueError("finding IDs must be unique")
         blocking = tuple(item for item in findings if item.severity in self.block_on)
