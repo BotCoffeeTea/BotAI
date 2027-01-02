@@ -145,6 +145,11 @@ class GroqFreeAdapter:
                 if len(raw_body) > self.max_response_bytes:
                     raise ProviderAccessError("Groq response exceeded the local size limit")
         except HTTPError as exc:
+            # HTTPError is also a response stream; release it on every HTTP failure.
+            try:
+                exc.close()
+            except OSError:
+                pass
             if exc.code == 429:
                 self._rate_limited = True
                 raise ProviderAccessError(

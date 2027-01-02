@@ -2,6 +2,7 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from threading import Lock
 from urllib.error import HTTPError
 
@@ -227,3 +228,17 @@ def test_groq_adapter_rejects_non_finite_or_non_positive_timeout(timeout) -> Non
 def test_groq_adapter_rejects_non_callable_opener() -> None:
     with pytest.raises(ValueError, match="opener must be callable"):
         make_adapter(None)
+
+
+def test_groq_adapter_closes_http_error_response() -> None:
+    response_body = BytesIO(b"private response")
+
+    def opener(*_args, **_kwargs):
+        raise HTTPError(
+            GROQ_CHAT_COMPLETIONS_URL, 500, "server error", {}, response_body
+        )
+
+    adapter = make_adapter(opener)
+    with pytest.raises(ProviderAccessError, match="HTTP 500"):
+        adapter.generate("hello")
+    assert response_body.closed
