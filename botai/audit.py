@@ -13,8 +13,8 @@ class AuditReport:
     result: QualityResult
 
     def __post_init__(self) -> None:
-        if not self.subject.strip():
-            raise ValueError("audit subject must be non-empty")
+        if not isinstance(self.subject, str) or not self.subject.strip():
+            raise ValueError("audit subject must be a non-empty string")
 
     @property
     def summary(self) -> str:
