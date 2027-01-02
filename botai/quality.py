@@ -23,10 +23,16 @@ class Finding:
     path: str | None = None
 
     def __post_init__(self) -> None:
-        if not self.id.strip() or not self.title.strip():
-            raise ValueError("finding id and title must be non-empty")
-        if not self.source.strip():
-            raise ValueError("finding source must be non-empty")
+        for name in ("id", "title", "source"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"finding {name} must be a non-empty string")
+        if not isinstance(self.severity, Severity):
+            raise ValueError("finding severity must be a Severity")
+        if self.path is not None and (
+            not isinstance(self.path, str) or not self.path.strip()
+        ):
+            raise ValueError("finding path must be a non-empty string or None")
 
 
 @dataclass(frozen=True, slots=True)
