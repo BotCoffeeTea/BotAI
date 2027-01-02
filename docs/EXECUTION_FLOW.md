@@ -13,12 +13,21 @@ specialist-agent dispatch.
 3. Trusted application code passes an explicit step handler to
    `Orchestrator.execute_task()`. Task data cannot name or load Python
    functions.
-4. The orchestrator selects steps whose dependencies have completed and runs
-   them sequentially.
+4. The orchestrator selects steps whose dependencies have completed and passes
+   the ready set to `Scheduler.map()`. The default Orchestrator scheduler has
+   one worker, so ready steps run sequentially by default. An application may
+   explicitly inject a Scheduler configured within the policy ceiling of four
+   workers to run independent ready steps concurrently.
 5. After each successful step, the completed step ID is persisted. On failure,
    the task is marked failed and the error type is recorded without persisting
    the exception message.
 6. A successful plan marks the task completed.
+
+The separate `ParallelExecutor` primitive is not automatically invoked by
+Orchestrator. Scheduler bounds execution; it does not determine dependencies.
+Handlers sharing mutable state or conflicting external/filesystem side effects
+must not run concurrently unless the application provides appropriate
+synchronization. The policy ceiling is not a default concurrency setting.
 
 ## Explicit recovery
 
@@ -37,8 +46,6 @@ specialist-agent dispatch.
 
 ## Other safety boundaries
 
-- Execution is sequential in this implementation; the existing parallel DAG
-  executor remains a separate primitive.
 - Step handlers must be trusted application code. Do not map untrusted task
   input directly to arbitrary imports, shell commands, or callables.
 - The orchestrator's optional inference entry point remains protected by the
@@ -47,6 +54,5 @@ specialist-agent dispatch.
 ## Planned extensions
 
 Autonomous intake, LLM-assisted planning, role dispatch, isolated execution
-sandboxes, parallel persisted execution, multi-process coordination, quality
-review, and approval-gated GitHub pull-request automation require separate
-implementation and tests.
+sandboxes, multi-process coordination, quality review, and approval-gated
+GitHub pull-request automation require separate implementation and tests.

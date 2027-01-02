@@ -15,6 +15,10 @@
     "secret_changes",
     "billing_changes",
     "permission_escalation",
-    "destructive_production_actions"
+    "destructive_production_actions",
+    "merge_pr",
+    "publish_release",
+    "deploy",
+    "production_resource_mutation"
   ]
 }
