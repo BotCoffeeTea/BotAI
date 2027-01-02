@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.install_skills import SkillInstallError, install
+from scripts.install_skills import PLATFORM_DIRS, SkillInstallError, install
 
 
 def make_skill(root: Path, name: str = "demo-skill") -> Path:
@@ -24,15 +24,12 @@ def test_install_all_supported_platforms(tmp_path: Path) -> None:
     project.mkdir()
     make_skill(source)
 
-    result = install(source, project, ["codex", "claude", "cursor"])
+    result = install(source, project, list(PLATFORM_DIRS))
 
-    assert set(result) == {"codex", "claude", "cursor"}
-    for relative in (
-        ".agents/skills/demo-skill/SKILL.md",
-        ".claude/skills/demo-skill/SKILL.md",
-        ".cursor/skills/demo-skill/SKILL.md",
-    ):
-        assert (project / relative).is_file()
+    assert set(result) == set(PLATFORM_DIRS)
+    for target_dirs in PLATFORM_DIRS.values():
+        for target_dir in target_dirs:
+            assert (project / target_dir / "demo-skill" / "SKILL.md").is_file()
     assert (project / ".agents/skills/demo-skill/references/guide.md").is_file()
 
 
