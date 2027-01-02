@@ -68,9 +68,13 @@ def copy_skill(source: Path, destination: Path, *, overwrite: bool, dry_run: boo
         raise SkillInstallError(f"Destination exists and is not a directory: {destination}")
     if destination.is_symlink():
         raise SkillInstallError(f"Refusing symlink destination: {destination}")
+    for parent in destination.parents:
+        if parent.is_symlink():
+            raise SkillInstallError(f"Refusing symlink parent directory: {parent}")
     if destination.exists() and not overwrite:
         return "skipped-existing"
 
+    existed = destination.exists()
     for item in source.rglob("*"):
         if item.is_symlink():
             raise SkillInstallError(f"Refusing symlink in skill package: {item}")
