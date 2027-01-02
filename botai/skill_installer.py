@@ -110,7 +110,7 @@ def install(
         for target_root_relative in PLATFORM_DIRS[platform]:
             target_root = project / target_root_relative
             for skill in skills:
-                key = str(target_root_relative / skill.name)
+                key = skill.name
                 results.setdefault(platform, {})[key] = copy_skill(
                     skill, target_root / skill.name, overwrite=overwrite, dry_run=dry_run
                 )
