@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 
@@ -20,10 +19,9 @@ class Candidate:
         if (
             isinstance(self.quality_score, bool)
             or not isinstance(self.quality_score, (int, float))
-            or not math.isfinite(self.quality_score)
             or not 0 <= self.quality_score <= 100
         ):
-            raise ValueError("quality_score must be a finite number between 0 and 100")
+            raise ValueError("quality_score must be a number between 0 and 100")
         if type(self.tests_passed) is not bool:
             raise ValueError("tests_passed must be a boolean")
         if (
