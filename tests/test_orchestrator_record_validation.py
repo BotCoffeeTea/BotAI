@@ -62,8 +62,14 @@ def test_get_task_record_rejects_invalid_record_fields(
         (None, "plan step must be an object"),
         ({"id": 1, "description": "Work", "depends_on": []}, "step id and description"),
         ({"id": "step-1", "description": 1, "depends_on": []}, "step id and description"),
-        ({"id": "step-1", "description": "Work", "depends_on": "step-0"}, "dependencies must be a list"),
-        ({"id": "step-1", "description": "Work", "depends_on": [1]}, "dependencies must be a list"),
+        (
+            {"id": "step-1", "description": "Work", "depends_on": "step-0"},
+            "dependencies must be a list",
+        ),
+        (
+            {"id": "step-1", "description": "Work", "depends_on": [1]},
+            "dependencies must be a list",
+        ),
     ],
     ids=[
         "non-object-step",
