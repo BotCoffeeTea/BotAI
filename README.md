@@ -139,7 +139,7 @@ Repository có các primitive riêng:
 - Competition engine xếp hạng candidate và kiểm tra điều kiện test/security.
 - Conflict reporting nhận diện các đường dẫn bị thay đổi chung.
 
-Giới hạn song song mặc định trong cấu hình là **4 task**. ParallelExecutor là primitive riêng; không nên hiểu rằng mọi task được Orchestrator tự động chạy song song hoặc có một hệ thống agent tự sinh code đang hoạt động. Conflict reporting cũng không tự hợp nhất các thay đổi.
+Policy đặt trần `max_parallel_tasks = 4`, nhưng cần phân biệt policy với worker thực tế: `Orchestrator` nếu được khởi tạo không truyền scheduler sẽ tạo `Scheduler(max_workers=1)`, vì vậy các bước sẵn sàng trong một plan chạy tuần tự theo mặc định. Muốn chạy song song, ứng dụng phải chủ động inject `Scheduler(max_workers=2..4)` (hoặc tạo bằng `Scheduler.from_policy(policy)`) khi khởi tạo Orchestrator. `ParallelExecutor` cũng là primitive riêng, không tự được Orchestrator gọi. Không nên hiểu rằng mọi task mặc định chạy song song hoặc có một hệ thống agent tự sinh code đang hoạt động. Conflict reporting không tự hợp nhất các thay đổi.
 
 ### 2.6. Inference của một specialist agent
 
