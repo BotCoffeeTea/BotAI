@@ -592,3 +592,17 @@ Skill này hướng dẫn AI triển khai dựa trên framework hiện có. Nó 
 ## 9. Giấy phép
 
 BotAI được phát hành theo giấy phép [MIT](LICENSE).
+
+
+### Tự động tích hợp SKILL vào Project AI
+
+Có thể dùng Auto Skill Installer để đưa bộ SKILL vào project của các coding agent phổ biến (Codex, Claude Code, Cursor, GitHub Copilot, Gemini CLI và OpenCode):
+
+```bash
+python scripts/install_skills.py --project /duong-dan/project-ai --platform all --dry-run
+python scripts/install_skills.py --project /duong-dan/project-ai --platform all
+```
+
+Công cụ chỉ sao chép các gói SKILL đã kiểm tra; mặc định bỏ qua skill đích đã tồn tại, không ghi đè nội dung riêng, không chạy script được nhập và không cài vào thư mục cá nhân/toàn hệ thống. Xem [hướng dẫn Auto Skill Installer](docs/AUTO_SKILL_INSTALLER.md) trước khi sử dụng. ChatGPT web/mobile hoặc nền tảng hosted có thể yêu cầu import thủ công qua giao diện riêng; cài file vào project không tự kích hoạt skill ở cấp tài khoản.
+
+- [BotAI Skill Installer](skills/botai-skill-installer/SKILL.md): hướng dẫn để AI tự kiểm tra, preview và cài bộ skill vào project đích.
