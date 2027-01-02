@@ -17,7 +17,7 @@ PLATFORM_DIRS = {
     "claude": Path(".claude/skills"),
     "cursor": Path(".cursor/skills"),
 }
-FRONTMATTER = re.compile(r"\\A---\\s*\\n(?P<meta>.*?)\\n---\\s*(?:\\n|$)", re.DOTALL)
+FRONTMATTER = re.compile(r"\A---\s*\n(?P<meta>.*?)\n---\s*(?:\n|$)", re.DOTALL)
 
 
 class SkillInstallError(ValueError):
@@ -47,8 +47,8 @@ def validate_skill(skill_file: Path) -> None:
     if not match:
         raise SkillInstallError(f"Missing YAML frontmatter: {skill_file}")
     metadata = match.group("meta")
-    name = re.search(r"(?m)^name:\\s*([a-z0-9][a-z0-9-]*)\\s*$", metadata)
-    description = re.search(r"(?m)^description:\\s*.+$", metadata)
+    name = re.search(r"(?m)^name:\s*([a-z0-9][a-z0-9-]*)\s*$", metadata)
+    description = re.search(r"(?m)^description:\s*.+$", metadata)
     if not name or not description:
         raise SkillInstallError(
             f"Skill frontmatter requires a valid name and non-empty description: {skill_file}"
