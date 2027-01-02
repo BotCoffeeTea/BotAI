@@ -83,7 +83,7 @@ def copy_skill(source: Path, destination: Path, *, overwrite: bool, dry_run: boo
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, target)
-    return "updated" if destination.exists() else "installed"
+    return "updated" if existed else ("would-install" if dry_run else "installed")
 
 
 def install(
