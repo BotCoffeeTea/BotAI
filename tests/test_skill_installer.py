@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.install_skills import PLATFORM_DIRS, SkillInstallError, install
+from botai.skill_installer import PLATFORM_DIRS, SkillInstallError, install
 
 
 def make_skill(root: Path, name: str = "demo-skill") -> Path:
